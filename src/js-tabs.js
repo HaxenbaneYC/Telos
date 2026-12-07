@@ -45,7 +45,7 @@
       var t = S.ticks[d] || {}, any = 0;
       MEALS.forEach(function (m) { if (t[m[0]]) { ticked++; any++; } });
       if (any || (S.extras[d] || []).length) loggedDays++;
-      if (eatenOn(d).p >= ph.p * 0.9) proteinDays++;
+      if (eatenOn(d).p >= phaseOn(d).p * 0.9) proteinDays++;
     }
     out.adherence = possible ? Math.round(ticked / possible * 100) : null;
     out.proteinDays = proteinDays;
@@ -105,7 +105,7 @@
   // ── Trend ──
   function renderReview() {
     var a = analyse();
-    $("tWk").textContent = "Week " + a.wk + " of 13";
+    $("tWk").textContent = "Week " + a.wk;
     function cell(k, v, cls, note) {
       return '<div class="rvcell"><div class="k">' + k + '</div><div class="v' + (cls ? " " + cls : "") + '">' + v + "</div>" + (note ? '<div class="n">' + note + "</div>" : "") + "</div>";
     }
@@ -309,29 +309,50 @@
   });
   function renderPhases() {
     var cur = currentPhase();
-    $("phases").innerHTML = PHASES.map(function (p) {
-      var now = p === cur;
-      return '<div class="phrow' + (now ? " now" : "") + '"><div class="pb"><div class="pn">' + p.n + "<small>week " + p.w[0] + (p.w[0] === p.w[1] ? "" : "–" + p.w[1]) + '</small></div><div class="pd">' + p.d +
+    $("phases").innerHTML = [[PHASES[0], "22 Nov – 5 Dec"], [PLANPH, "from 6 Dec · this round to 19 Dec"]].map(function (x) {
+      var p = x[0], now = p === cur;
+      return '<div class="phrow' + (now ? " now" : "") + '"><div class="pb"><div class="pn">' + (p === PLANPH ? "Coach plan" : "Own plan") + "<small>" + x[1] + '</small></div><div class="pd">' + p.d +
         '</div></div><div class="pk">' + fmt(p.kcal) + "</div></div>";
     }).join("");
   }
   function renderTrend() { renderReview(); renderMorning(); renderWeight(); renderMeas(); renderPhotos(); renderLog(); renderPhases(); }
 
-  // ── Food: the week's dinners, then the shopping list ──
+  // ── Food: how to cook it and the coach's rules, then the shopping list ──
   function renderMenu() {
-    var html = "";
-    for (var k = 0; k < 7; k++) {
-      var d = shift(TODAY, k), dish = dishOn(d);
-      var tag = k === 0 ? "Tonight" : k === 1 ? "Tomorrow" : parseISO(d).toLocaleDateString(undefined, { weekday: "long" });
-      html += accHtml("menu" + k, false, dish.n, tag + " · " + dish.t + " min", "",
-        '<div class="acc-in"><p><b style="color:var(--fg);font-weight:600">Cook for two</b> (weights before cooking): ' + cookList(cookParts(d)) + ".</p><ol>" +
-        dish.s.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ol></div>");
-    }
-    $("menuList").innerHTML = html;
+    var raw = {}, order = [];
+    ["m2", "m3", "m5"].forEach(function (id) {
+      planOn(TODAY).out[id].parts.forEach(function (pt) {
+        if (pt.cat === "fat") return;
+        if (!raw[pt.name]) { raw[pt.name] = 0; order.push(pt.name); }
+        raw[pt.name] += pt.g;
+      });
+    });
+    var day = order.map(function (n) { return raw[n] + " g " + esc(n.split(",")[0].toLowerCase()); }).join(", ");
+    function acc(id, t, sub, items) { return accHtml(id, false, t, sub, "", '<div class="acc-in"><ul>' + items.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul></div>"); }
+    $("menuList").innerHTML =
+      acc("cook1", "Cook it", "Meals 2, 3 and 5 for a day: " + day, [
+        "Weigh it all raw. For one day today that is " + day + ".",
+        "Chicken or other meat: grill, bake or air-fry with cooking spray. Season with salt-free spices, hot sauce or a low-calorie sauce.",
+        "Rice: boil it. Veg: steam, boil or roast with spray.",
+        "Cook two days at once and keep the boxes in the fridge. Weigh the raw amounts before cooking, then split the cooked food evenly."]) +
+      acc("rules1", "Your coach’s rules", "No frying, no oil or butter", [
+        "Grilled, boiled or baked. Never fried. No oil or butter: low-calorie cooking spray.",
+        "Measure every portion. Don’t guess.",
+        "2–3 hours between meals. You can move meals around, and eat two together if you have to.",
+        "The meals before and after training stay the same. Eat the pre-workout meal 1–2 hours before.",
+        "Hot sauce, low-calorie sauces and stevia are fine. Up to 2 diet colas a day, as long as the water is in.",
+        "Go easy on salt. Tuna 3 times a week at most."]) +
+      acc("swap1", "Your swaps", "Protein, nuts and the breakfast bread", [
+        "Protein: any protein at the same raw weight, 160 g. Lean ones (chicken, turkey, white fish, prawns, 5% beef, trimmed sirloin) keep the numbers close. Salmon, thigh and ribeye add 30–200 kcal a meal; the swap picker shows how much.",
+        "Nuts: any unsalted nuts, same weight. Walnuts and hazelnuts are a little higher.",
+        "Breakfast: 60 g oats, 4 slices of brown toast (about 100 g) or 80 g sourdough are the same carbs, about 41 g, and 220–250 kcal. One sourdough slice can weigh 40 to 100 g, so weigh it: 80 g is one big slice.",
+        "Milk: 250 ml semi-skimmed for the coffee is in the plan, about 115 kcal."]) +
+      acc("supp1", "Supplements and water", "4 L water a day", [
+        "Omega 3: 2 capsules after the first meal.", "Multivitamin: 1 after the first meal.",
+        "Creatine: 5 g after training.", "Whey: only the scoop in the plan.", "Water: 4 L a day."]);
   }
-  // Everything the next seven days need: breakfasts, snacks and bananas, and every dinner pan (which also
-  // fills the next day's lunch box). Weights before cooking, rounded up to what you can buy.
-  var SHOP_GROUPS = [["meat", "Meat"], ["dairy", "Dairy and eggs"], ["carb", "Rice, pasta, potatoes, bread"], ["veg", "Veg and fruit"], ["other", "Other"]];
+  // Everything the next seven days need, with the swaps that hold on each day. Weights before cooking, rounded up.
+  var SHOP_GROUPS = [["meat", "Meat and fish"], ["dairy", "Dairy and eggs"], ["carb", "Rice and bread"], ["veg", "Veg"], ["other", "Other"]];
   function renderShop() {
     var list = {}, order = [];
     function add(name, grp, amt, unit) {
@@ -340,25 +361,19 @@
       x.amt += amt;
     }
     function part(pt) {
-      if (pt.skip || (!pt.noun && !pt.g) || /olive oil/i.test(pt.name)) return;
-      if (pt.mix) { pt.mix.forEach(function (m) { add(m[0], "veg", pt.g * m[1], "g"); }); return; }
       if (pt.name === "Milk") { add("Semi-skimmed milk", "dairy", pt.g, "ml"); return; }
-      if (pt.noun) {   // counted things: eggs, slices, bananas, wraps
-        var egg = /egg/.test(pt.noun), ban = /banana/.test(pt.noun), slice = /slice/.test(pt.noun);
-        add(egg ? "Eggs" : ban ? "Bananas" : slice ? pt.name : "Wraps", egg ? "dairy" : ban ? "veg" : "carb", pt.n, slice ? "slices" : ""); return;
-      }
-      var g = /yogurt/i.test(pt.name) ? "dairy" : /peanut/i.test(pt.name) ? "other" : pt.cat === "protein" ? "meat" : pt.cat === "carb" ? "carb" : "other";
-      add(pt.name, g, pt.g, "g");
+      if (pt.id === "egg") { add("Eggs", "dairy", pt.n, ""); return; }
+      if (pt.id === "tst") { add("Brown toast", "carb", pt.n, "slices"); return; }
+      var g = pt.id === "whe" ? "other" : pt.id === "veg" ? "veg" : pt.cat === "protein" ? "meat" : pt.cat === "carb" ? "carb" : "other";
+      add(pt.id === "veg" ? "Mixed veg" : pt.id === "whe" ? "Whey protein" : pt.name + (pt.cat === "fat" ? ", unsalted" : ""), g, pt.g, "g");
     }
     for (var k = 0; k < 7; k++) {
-      var d = shift(TODAY, k), pl = planOn(d).out;
-      ["m1", "m3", "m4"].forEach(function (id) { pl[id].parts.forEach(part); });
-      cookParts(d).forEach(part);
+      var pl = planOn(shift(TODAY, k)).out;
+      MEALS.forEach(function (m) { pl[m[0]].parts.forEach(part); });
     }
     function amount(x) {
       if (x.unit === "ml") return (Math.ceil(x.amt / 500) / 2).toFixed(1).replace(/\.0$/, "") + " L";
       if (x.unit !== "g") return x.amt + (x.unit ? " " + x.unit : "");
-      if (/tinned/i.test(x.name)) { var c = Math.ceil(x.amt / 400); return c + (c === 1 ? " can" : " cans") + " (400 g)"; }
       var r = Math.ceil(x.amt / 50) * 50;
       return r >= 1000 ? +(r / 1000).toFixed(2) + " kg" : r + " g";
     }
@@ -367,7 +382,7 @@
       var rows = order.filter(function (x) { return x.grp === gr[0]; });
       if (!rows.length) return;
       html += '<div class="shopgrp">' + gr[1] + "</div>" + rows.map(function (x) {
-        return '<button class="trow" data-shop aria-pressed="false"><span class="chk2"></span><span class="tb"><b>' + esc(x.name.split(",")[0]) + "</b><i>" + amount(x) + "</i></span></button>";
+        return '<button class="trow" data-shop aria-pressed="false"><span class="chk2"></span><span class="tb"><b>' + esc(x.name) + "</b><i>" + amount(x) + "</i></span></button>";
       }).join("");
     });
     $("shopList").innerHTML = html;
@@ -381,7 +396,13 @@
 
   // ── Train ──
   function sessionFor(name) { for (var i = 0; i < SESSIONS.length; i++) if (SESSIONS[i].d === name) return SESSIONS[i]; return null; }
-  function exHtml(s2, d) { return s2.ex.map(function (x) { return '<div class="ex' + (x[2] ? " pri" : "") + '"><span class="n">' + x[0] + '</span><span class="sr">' + (x[1] === "BIKE" ? "45–60 min · steady" : x[1] === "WALK" ? walkMin(d || TODAY) + " min · 12% · 5.0 km/h" : setsFor(x, d || TODAY) + '<small class="rpe">RPE ' + rpeFor(x, d || TODAY) + "</small>") + "</span></div>"; }).join(""); }
+  // name, then warm-ups and rest under it; sets × reps and the RIR on the right
+  function exHtml(s2) {
+    return s2.ex.map(function (x) {
+      return '<div class="ex' + (x[6] ? " pri" : "") + '"><span class="n">' + x[0] + "<small>" + (x[5] ? x[5] + " warm-up · " : "") + "rest " + x[3] + "</small></span>" +
+        '<span class="sr">' + x[1] + " × " + x[2] + '<small class="rpe">RIR ' + x[4] + "</small></span></div>";
+    }).join("");
+  }
   // Training is a rotation that started on Push on the first day of the cut, not fixed weekdays.
   function rideCount() {
     var n = 0;
@@ -442,7 +463,9 @@
   });
   // The rotation follows what was done, not the calendar. Skip a day and the same session waits. Do a different
   // one (Upper on a Legs day) and Legs is still owed next; Upper is then skipped when the round reaches it.
-  var SHORTS = { "Bike ride": "Bike", "Delts, arms, abs, neck": "Delts" };
+  var SHORTS = {};
+  // The second rest of the round: a Rest chip logs whichever rest is due next, so the round doesn't jam.
+  function restFrom(i) { for (var k = 0; k < 7; k++) { var j = (i + k) % 7; if (WEEKPLAN[j][1] === "Rest") return j; } return i; }
   function step(st, v) {
     if (v !== st.owed) { st.ahead[v] = true; return st; }
     st.owed = (st.owed + 1) % 7;
@@ -457,7 +480,7 @@
   // where the rotation stands at the start of a day
   function rotState(day) {
     var st = { owed: 0, ahead: {} };
-    for (var d = START; dayDiff(d, day) > 0; d = shift(d, 1)) { var v = loggedOn(d, st.owed); if (v != null) step(st, v); }
+    for (var d = PLAN_FROM; dayDiff(d, day) > 0; d = shift(d, 1)) { var v = loggedOn(d, st.owed); if (v != null) step(st, v); }
     return st;
   }
   var trSel = null;   // the session shown on the card: that day's logged one, the one owed, or one picked from the chips
@@ -469,11 +492,13 @@
     if (trSel == null) trSel = base;
     var plan = WEEKPLAN[trSel], s2 = sessionFor(plan[1]), done = logged === trSel;
     $("trDate").textContent = now ? "Today" : TDAY === shift(TODAY, -1) ? "Yesterday" : dayName(TDAY);
-    $("tPrev").disabled = dayDiff(START, TDAY) <= 0;
+    $("tPrev").disabled = dayDiff(PLAN_FROM, TDAY) <= 0;
     $("tNext").disabled = TDAY >= TODAY;
-    $("trPhase").innerHTML = "<b>Week " + weekNumber() + ", " + ph.n + ".</b> " + ph.d;
+    $("trPhase").innerHTML = "<b>Coach plan, week " + planWeek(TDAY) + ".</b> Beat one number every week: a rep or a little weight.";
     var chips = WEEKPLAN.map(function (w, i) {
-      return '<button class="chip' + (i === trSel ? " on" : "") + '" data-ses="' + i + '" aria-pressed="' + (i === trSel) + '">' + (SHORTS[w[1]] || w[1]) + (i === logged ? " ✓" : "") + "</button>";
+      if (w[1] === "Rest" && restFrom(0) !== i) return "";   // one Rest chip
+      var j = w[1] === "Rest" ? restFrom(base) : i, on = WEEKPLAN[trSel][1] === w[1], ok = logged != null && WEEKPLAN[logged][1] === w[1];
+      return '<button class="chip' + (on ? " on" : "") + '" data-ses="' + j + '" aria-pressed="' + on + '">' + w[1] + (ok ? " ✓" : "") + "</button>";
     }).join("");
     var label = done ? (s2 ? "Trained · tap to undo" : "Done · tap to undo")
       : logged != null ? "Log " + (SHORTS[plan[1]] || plan[1]) + " instead"
@@ -482,7 +507,7 @@
       '<div class="mhead"><h3>' + plan[1] + '</h3><span class="tm">' + (trSel === base ? (logged != null ? (now ? "Today" : "Done") : (now ? "Up next" : "Owed that day")) : "Instead") + "</span></div>" +
       (plan[2] ? '<div class="tsub">' + plan[2] + "</div>" : "") +
       '<div class="chips" style="flex-wrap:wrap;overflow:visible;margin:12px 0 4px">' + chips + "</div>" +
-      (s2 ? '<div class="exs">' + exHtml(s2, TDAY) + "</div>" : '<p class="lede" style="margin:8px 0 14px">Rest is part of the plan.</p>') +
+      (s2 ? '<div class="exs">' + exHtml(s2) + "</div>" : '<p class="lede" style="margin:8px 0 14px">Rest is part of the plan. Sleep 7–9 hours.</p>') +
       '<button class="bigbtn' + (done ? " on" : "") + '" id="trDone">' + label + "</button>";
     renderBike(); renderAct();
     var t0 = rotState(TODAY), l0 = loggedOn(TODAY, t0.owed), b0 = l0 != null ? l0 : t0.owed, rows = "", seq = [b0];
@@ -492,19 +517,17 @@
       var date = shift(TODAY, k), d = WEEKPLAN[seq[k]], ss = sessionFor(d[1]), today = k === 0;
       var tag = parseISO(date).toLocaleDateString(undefined, { weekday: "short" });
       if (!ss) rows += '<div class="acc wrow' + (today ? " today" : "") + '"><div class="acc-h" style="cursor:default"><span class="daytag">' + tag + '</span><span class="ab"><span class="an">' + d[1] + "</span>" + (d[2] ? '<span class="as">' + d[2] + "</span>" : "") + "</span></div></div>";
-      else rows += '<div class="acc wrow' + (today ? " today" : "") + '"><button class="acc-h" data-acc aria-expanded="false"><span class="daytag">' + tag + '</span><span class="ab"><span class="an">' + d[1] + '</span><span class="as">' + d[2] + '</span></span><i class="chev"></i></button><div class="acc-b"><div>' + exHtml(ss, date) + "</div></div></div>";
+      else rows += '<div class="acc wrow' + (today ? " today" : "") + '"><button class="acc-h" data-acc aria-expanded="false"><span class="daytag">' + tag + '</span><span class="ab"><span class="an">' + d[1] + '</span><span class="as">' + d[2] + '</span></span><i class="chev"></i></button><div class="acc-b"><div>' + exHtml(ss) + "</div></div></div>";
     }
     $("weekPlan").innerHTML = rows;
-    $("backAcc").innerHTML = accHtml("cardio1", false, "The incline walk", walkMin(TODAY) + " minutes after Push, Pull and Upper", "",
-      '<div class="acc-in"><p>Treadmill, 12% incline, 5.0 km/h, ' + walkMin(TODAY) + ' minutes. Hands off the rails. You should be able to talk in full sentences the whole way; if you can’t, drop the speed, not the incline.</p>' +
-      "<p>The minutes go up with the plan: 20 now, 25 in the work, 30 in the finish, 20 over Christmas. Speed and incline stay the same.</p>" +
-      "<p>The bike day, once a round: 45–60 minutes at a steady pace, outside or on a gym bike. Steady means you can still talk in short sentences. Hard enough to sweat, easy enough that the next heavy day doesn’t feel it. Log the km under Other activity too if you like.</p>" +
-      "<p>About 150–250 kcal each time, burned while you walk; the after-burn from easy cardio is small. The app does not count it, so don’t eat it back. If the treadmills are all taken, the stair climber at an easy pace for the same minutes.</p></div>") +
-      accHtml("rpe1", false, "RPE, how hard each set is", "Heavy: compounds 8–9, the rest 9–10", "",
-        '<div class="acc-in"><p><b style="color:var(--fg);font-weight:600">RPE 10</b>: nothing left, the next rep would fail. <b style="color:var(--fg);font-weight:600">9</b>: one more rep was there. <b style="color:var(--fg);font-weight:600">8</b>: two more. Each exercise shows its number.</p>' +
-        "<p>Compounds (presses, pull-ups, rows, squats) at 8–9: as heavy as you can move for the reps with clean form. Isolation, drop sets and the push-ups at 9–10, the last set to failure. Romanian deadlift, plank and neck stay at 8: form first.</p>" +
-        "<p>Hit the top of the rep range at the RPE shown and the weight goes up next time. The cut stays heavy on purpose: heavy loads are what tell your body to keep the muscle while the fat comes off.</p>" +
-        "<p><b style=\"color:var(--fg);font-weight:600\">Week one only:</b> everything stops at RPE 8. Muscle comes back fast after time off, tendons don’t; one week with two reps in hand is what stops a week-two injury.</p></div>");
+    $("backAcc").innerHTML = accHtml("rir1", false, "RIR, how hard each set is", "Reps in reserve: most sets end 0–1 short", "",
+      '<div class="acc-in"><p><b style="color:var(--fg);font-weight:600">RIR 0</b>: nothing left, the next rep would fail. <b style="color:var(--fg);font-weight:600">RIR 1</b>: one more rep was there. <b style="color:var(--fg);font-weight:600">RIR 2</b>: two more. Each exercise shows its number.</p>' +
+      "<p>Upper and Lower are the heavy days: low reps, long rests, RIR 1. Push, Pull and Legs are volume: more reps, shorter rests, RIR 0–1.</p>" +
+      "<p>Every week, beat one number: a rep more, or a little more weight. Top of the rep range at the RIR shown means the weight goes up next time.</p></div>") +
+      accHtml("warm1", false, "Warm-up sets and rest", "Warm-ups don’t count as working sets", "",
+        '<div class="acc-in"><p>Warm-up sets come before the working sets and don’t count: about half the working weight for 8 reps, then about three quarters for 3–4. Only the first lifts have them.</p>' +
+        "<p>Rest is under each exercise. Take all of it on the heavy days: the next set needs it.</p>" +
+        "<p>Training works with food and sleep: 7–9 hours a night, and the meals as written.</p></div>");
   }
   $("trBike").addEventListener("click", function (ev) {
     if (!ev.target.closest("#bikeBtn")) return;

@@ -684,6 +684,8 @@
   .ex .n { flex: 1; min-width: 0; color: var(--fg-2); }
   .ex .sr { flex: 0 1 auto; max-width: 52%; text-align: right; font-family: var(--mono); font-size: 13.5px; color: var(--fg-3); font-variant-numeric: tabular-nums; }
   .ex.pri .n { color: var(--fg); font-weight: 500; }
+  .ex .n small { display: block; font-size: 13px; font-weight: 400; color: var(--fg-3); margin-top: 2px; }
+  .swaps { margin-top: 12px; }
   .ex.pri .sr { color: var(--teal); }
   .acc-b .ex:first-child { border-top: 1px solid var(--line); }
   .wrow .av b { color: var(--fg); }
@@ -912,7 +914,7 @@
       <div class="label">History</div>
       <div class="list" id="logAcc"></div>
 
-      <div class="label">The 13 weeks</div>
+      <div class="label">Plans</div>
       <div class="list" id="phases"></div>
       <div class="previewtag">Preview with sample data.</div>
     </div>
@@ -922,11 +924,11 @@
   <section class="view" id="v-food" hidden>
     <div class="gut">
       <div class="titlerow"><h1>Food</h1></div>
-      <p class="lede">Seven dinners on a loop. Each one is cooked for two: dinner tonight, lunch tomorrow.</p>
-      <div class="label">This week’s dinners</div>
+      <p class="lede">Your coach&rsquo;s plan: the same five meals every day, everything weighed raw.</p>
+      <div class="label">Cooking and rules</div>
       <div class="list" id="menuList"></div>
       <div class="label">Shopping list</div>
-      <p class="aihint" style="padding:0 4px 8px">The next seven days: every breakfast, snack and banana, and every dinner cooked for two, which also makes the next day’s lunch. Weights before cooking. Have olive oil, salt, pepper, paprika, garlic powder, cumin and oregano in.</p>
+      <p class="aihint" style="padding:0 4px 8px">The next seven days, with your swaps. Weights before cooking. Have cooking spray, hot sauce and spices in.</p>
       <div class="list" id="shopList"></div>
     </div>
   </section>
@@ -958,7 +960,7 @@
       </div>
       <div class="label">Next 7 days</div>
       <div class="list" id="weekPlan"></div>
-      <p class="aihint" style="padding:0 4px">Push and Pull are Nippard. Upper and Legs are your boxing plan. The delts, arms, abs and neck day is new: your two plans give about 5 lateral and 2 bicep sets a week, which won&rsquo;t build the shoulders and arms you want. The week runs as a rotation that started on Push, 22 Nov.</p>
+      <p class="aihint" style="padding:0 4px">Your coach&rsquo;s plan from 6 Dec: Upper and Lower heavy, Push, Pull and Legs for volume, two rest days. It runs as a rotation, so a missed day waits for you.</p>
       <div class="label">Notes</div>
       <div class="list" id="backAcc"></div>
     </div>
@@ -1032,6 +1034,8 @@
     }, DAYKEY);
     x.picks = mapOf(x.picks, function (m) { return isObj(m) ? mapOf(m, function (v) { return str(v, 12); }, MEALKEY) : undefined; }, MEALKEY);
     x.done = mapOf(x.done, function (v) { return str(v, 20); }, MEALKEY);
+    // swaps (coach plan): day -> { bread | nut | m2p | m3p | m5p : food id }
+    x.swap = mapOf(x.swap, function (m) { return isObj(m) ? mapOf(m, function (v) { return /^[a-z0-9]{2,5}$/.test(v) ? v : undefined; }, /^(bread|nut|m[235]p)$/) : undefined; }, /^\d{4}-\d{2}-\d{2}$/);
     x.snap = mapOf(x.snap, function (day) {
       return isObj(day) ? mapOf(day, function (s) {
         var t = isObj(s) ? macros(s.tot) : undefined;

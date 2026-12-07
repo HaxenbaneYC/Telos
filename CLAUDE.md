@@ -10,49 +10,36 @@ in one line; he is not a developer; pushback over agreement.
 
 ## The plan this app runs on
 
-Start 2026-11-22, 13 weeks. (Restarted: the first attempt began 28 Oct and stopped after about a week; weight
-on the restart was 77 kg, one weigh-in. The phase numbers were kept: 2 kg moves maintenance by about 50 kcal.)
+**From 6 Dec 2026 the plan is his coach's (Y2Fitness).** He sent two PDFs (workout and nutrition, 6 Dec); the app
+follows them as written. The nutrition plan is dated 6–19 Dec; until the next one arrives the same plan carries on
+(`PLAN_FROM`, `PLAN_TO` in `js-data.js`). The own plan (22 Nov – 5 Dec, Re-entry, 2,350 kcal) stays in `PHASES` for
+the history only.
 
-| Weeks | Phase      | kcal  | P   | F  | C   | Notes                                    |
-|-------|------------|-------|-----|----|-----|------------------------------------------|
-| 1–2   | Re-entry   | 2,350 | 185 | 78 | 215 | Steps 5k→8k, RPE 8 cap in week 1 only, small deficit |
-| 3–4   | The work   | 2,240 | 191 | 74 | 200 | Steps 10k, full intensity, the bike ride once a round |
-| 5     | Diet break | 2,700 | 185 | 85 | 285 | Maintenance over Christmas (20–26 Dec)   |
-| 6–9   | The work   | 2,240 | 191 | 74 | 200 | Back to the deficit, same as weeks 3–4   |
-| 10–13 | The finish | 2,150 | 195 | 70 | 185 | Steps 10–12k, hold volume, nothing harder than the walks |
+**Training** is the coach's split on a seven-day **rotation**: Upper (heavy), Lower (heavy), Rest, Push, Pull, Legs
+(volume), Rest. His words were "upper lower rest, push pull rest"; Legs is the coach's fifth day, so it is in.
+`SESSIONS` holds each exercise as [name, working sets, reps, rest, RIR, warm-up sets, main lift]; Train shows sets ×
+reps, the RIR, the warm-ups and the rest. The rotation starts on Upper on 6 Dec and follows what was **done**, not
+the calendar (`rotState()`): a skipped day keeps the same session owed; doing a different one leaves the owed one
+owed. There is one Rest chip; it logs whichever rest is due (`restFrom()`). Day arrows on Train (`TDAY`) step back to
+6 Dec so a forgotten session, bike tick or activity can be logged on its day. `S.sess[date]` = index 0–6 (before 6 Dec
+the indices meant the old plan and are not read). No incline walks or bike day any more (not in the coach's plan);
+the daily 3 km bike tick stays, it is his. `tests/rotation.js`, `tests/train-past.js`.
 
-Training is a seven-day **rotation**, not weekdays: Push, Pull, Legs, Bike ride,
-Upper, Delts/arms/abs/neck, Rest, then round again. (The bike ride, 45–60 min steady with no lifting, replaced the
-5K on his say, 26 Nov; a long incline walk was tried first and he found it boring. Same index 3, so old logs still read.) Day one (Sun 22 Nov 2026) is Push.
-The rotation follows what was **done**, not the calendar (`rotState()`): a skipped day keeps the same
-session owed; doing a different one (Upper on a Legs day) leaves Legs owed and Upper is skipped when the
-round reaches it. Any session can be logged from the chips on Train (`S.sess[date]` = index 0–6, which
-also ticks the checklist's "trained"). Day arrows on Train (`TDAY`) step back to the start, so a forgotten
-session, bike tick or other activity can be logged on the day it happened; the rotation follows. `tests/rotation.js`,
-`tests/train-past.js`.
-Plus a **daily 3 km bike ride**, logged from the first day. Push, Pull and Upper end with an incline walk,
-decided for him (he asked for no options): treadmill 12%, 5.0 km/h, talking pace; 20 min in re-entry and the
-Christmas break, 25 in the work, 30 in the finish (`walkMin()`). Not counted in calories, not eaten back.
-Every lift shows its **RPE** (fourth field in `SESSIONS`, `rpeFor()`): he wants it heavy. Compounds 8–9, isolation
-and drop sets 9–10, RDL, plank and neck 8. Week one alone caps everything at RPE 8 with no drop sets or sets to
-failure (`setsFor()`), because tendons lag after time off. The Train Notes explain RPE.
+**Meals are the coach's, fixed (`PLANMEALS`)**, weighed raw, the same every day:
+Breakfast 4 eggs, bread, 20 g nuts, 250 ml semi-skimmed milk for coffee (coach allowed it). Meal 2 and Meal 3: 160 g
+protein, 100 g rice, 50 g veg. Snack: 30 g whey. Meal 5 (the coach calls it "Lunch"): 160 g protein, 80 g rice, 10 g
+nuts, 50 g veg. **His swaps** (coach's rules): any protein at the same raw weight (`PRO`), any unsalted nuts at the same
+weight (`NUTS`), and breakfast oats as bread: 60 g oats = 80 g sourdough (default) = 4 slices brown toast (~100 g),
+all about 41 g carbs. A swap is picked on the meal card or sheet (`S.swap[date][key]`, keys bread, nut, m2p, m3p, m5p)
+and holds from that day on (`swapOn()`). The day's target is the plan as written with the defaults (`PLANPH`,
+2,540 kcal · P 202 · F 57 · C 294; the coach's sheet says 2,435 before the milk and the bread swap). From 6 Dec there
+is no coach trim and no carry-over: an overshoot just shows. Food tab: how to cook it, the coach's rules, the swaps,
+supplements and water, then a 7-day shopping list from the plan. Checklist adds 4 L water and supplements (omega 3,
+multivitamin, creatine), the coach's.
+Raw values fixed Dec 2026: chicken breast was carrying cooked numbers (165 kcal); now USDA raw (120, 22.5 P).
 
-**Meals are decided, not chosen (KISS, from 23 Nov).** He asked for no food options. Breakfast is eggs,
-sourdough and 360 ml semi-skimmed milk for his coffee, three cappuccinos (`MILK`, counted when breakfast is ticked). Snack is
-Greek yogurt and peanuts, pre-gym a banana. Dinner comes from `MENU`, seven dinners on a loop from
-`MENU_START`, each with an easy veg; it is cooked for two and **lunch is the box from the night before**
-(`dishFor()`: lunch is yesterday's dish). The box portion is sized for the day it is eaten, so every
-day adds up on its own; the dinner card and the Food tab give the pan total (`cookParts()`: tonight's
-plate plus tomorrow's box). His ingredients: chicken breast and thigh, steak, lean beef mince, rice,
-pasta, potato and sweet potato in the air fryer, wraps, eggs, sourdough, Greek yogurt, milk.
-**All weights are before cooking** (raw meat, dry rice and pasta): that is what he weighs to cook.
-One-off override `WEEK` (date → dish, read by `dishOn()`): 24–30 Nov 2026 alternate ribeye and chicken breast
-to use up 5 × 250 g ribeyes and 1 kg of breast he bought (3 ribeye pans ≈ 1.12 kg, 4 chicken pans ≈ 1.05 kg). The loop resumes 1 Dec.
-
-
-Food rule: real food, cooked by himself. No cream, no bottled dressings, no
-packaged sauces, no protein bars. Chicken and rice is the default and that is
-fine — the recipes exist so he doesn't quit out of boredom by week three.
+Food rule (the coach's): grilled, boiled or baked, never fried; no oil or butter, cooking spray; hot sauce,
+low-calorie sauces and stevia fine; 2 diet colas a day at most; little salt; tuna 3 times a week at most.
 
 ---
 
@@ -138,11 +125,10 @@ first on purpose; Trend is last.
   for it gone), and a mini sticky calorie/macro bar that
   slides in on scroll. Meals open in a bottom sheet. Every change has an undo toast.
 - **Train** - the session from the rotation for the day picked with the arrows (today by default), a
-  7-day "Next 7 days" list from today, the daily 3 km bike tick, notes.
-- **Food** - this week's seven dinners (what goes in the pan for two, and how to cook it), then a
-  shopping list for the next seven days (`renderShop()`: every breakfast, snack, banana and dinner pan,
-  weights before cooking, rounded up to what you can buy; ticks are for the trip and not saved).
-  The recipe library, finishers and protein-swap tables were deleted on his say (Nov 2026).
+  7-day "Next 7 days" list from today, the daily 3 km bike tick, notes on RIR, warm-ups and rest.
+- **Food** - how to cook it, the coach's rules, the swaps, supplements and water, then a shopping list for the
+  next seven days (`renderShop()`: every meal with that day's swaps, weights before cooking, rounded up; ticks are
+  for the trip and not saved).
 - **Other activity** (bottom of the Train tab's top block) - a run, bike, scooter or walk with km and/or minutes,
   for the day picked on Train (`S.acts[date]`, list of `{t, km, min}`). Counted in distance only, never in calories; the daily 3 km tick stays separate.
 - **Trend** - weight (chart fitted to the data), measurements and taper gap,
@@ -160,11 +146,9 @@ Training and the trend view stay on today (weight and sleep have their own day a
 
 ### Meals, partial meals, skipped meals
 
-`MEALS` holds five slots as a **share of the day**, so they rescale when the phase
-changes. Lunch and dinner have the same share. Fixed parts (the milk, each dish's veg) come off a slot's
-target before the rest is solved (`fixedParts()`). There is no food picker any more; `S.picks` is ignored. `buildMeal()` solves in three passes (carb and fat sources carry protein
-of their own). Portions are rounded to how they are served before macros are counted.
-`PIECE` counts eggs, slices, bananas; `egx` is the mixed-eggs composite.
+`MEALS` holds the five slots [id, time, name]; `PLANMEALS` holds what is in each, fixed (see the plan above).
+`mealOn(d, id)` builds a meal for a day with that day's swaps; `planOn(d)` caches the day (`FREE`, cleared on a swap).
+`PIECE` counts eggs and toast slices.
 
 Items in a meal are toggles. Tap what you did not eat: the meal's numbers drop.
 Untick **every** item and the card offers "Skip <meal>", which marks it skipped
@@ -190,28 +174,11 @@ Label; a paused turn is continued, and an account with web search off falls back
 Tests: `tests/paste-numbers.js`, `tests/api-lookup.js` (mock API). The
 USDA table is built by `data/build-foods.py` from his nutrition database.
 
-### The coach rule
+### Before the coach (22 Nov – 5 Dec)
 
-He wants flexible, not too flexible. If a day is projected over target:
-
-- 150 kcal or less over: no change.
-- Beyond that, the meals still to eat give up the difference today: fat first
-  (up to half of the fat left), then carbs (up to a quarter, never the pre-gym
-  meal), never protein. Capped at 250 kcal.
-- Whatever is still over 150 comes off tomorrow's target, up to 300.
-
-These numbers (`COACH`) are judgment, adjustable.
-
-### The day adds up
-
-`dayPlan()` builds all five slots together (`planOn(d)` for any day, cached). A slot is solved against its share, but breakfast has no
-fat source and bananas and bread are coarse steps, so the leftover for the day goes to the slots that
-can take it in small steps (rice, potato, oil, chicken, yogurt, nuts); pieces never absorb it. The
-plan does not depend on what has been eaten; only the coach trim recalculates the slots still to come,
-and eaten slots stay as planned. Fat that cannot go lower (fatty meat, eggs) is traded against carbs so
-the calories still add up. Every day of the 13 weeks on the menu lands within about 3.5% of the phase
-calories and 1% of protein (`tests/day-accuracy.js`). The coach trim never touches lunch: the box is cooked. Known: the plan table's own macros do not sum to its calories (weeks 1-2: 2,302 vs
-2,350; diet break: 2,645 vs 2,700), which is most of the remaining gap.
+The own plan solved portions against phase targets, trimmed the rest of the day when off-plan food pushed it over
+and carried a remainder to tomorrow. That engine (`MENU` dinners cooked for two, `reconcile`, the trim) was removed
+when the coach's fixed plan arrived; it is in git history. Eaten meals from those days live on in their snapshots.
 
 ### Stored data is untrusted
 
@@ -221,11 +188,7 @@ that save are picked up through the `storage` event; past midnight the page relo
 
 ### Recipes
 
-The only methods are the seven `MENU` dinners (`methodsFor()` returns the dish's method for dinner and
-nothing else). The old library (`LIB`, `FIN`, `RECIPES`) was deleted to keep it simple; it is in git history.
-If he supplies a recipe book, new dinners go into `MENU` (protein and carb from `FOODS`, one easy veg).
-
-Write methods in your own words. Do not reproduce a book's or website's text.
+None: the coach's meals need no method beyond his rules (Food tab). The old dinners and library are in git history.
 
 ---
 
@@ -296,7 +259,7 @@ the same shape; change all three together. Wordmark in the app header stays live
 - The deliverable is one self-contained HTML file. Edit `src/`, run `build.py`.
   No npm, no framework.
 - Vanilla JS, `var`, no transpiling.
-- Test before claiming it works. `tests/` has sync, train-past, activity, rotation, morning-past, day-accuracy, day-history, paste-numbers, api-lookup, storage-fuzz, injection and mobile-scan
+- Test before claiming it works. `tests/` has coach-plan, sync, train-past, activity, rotation, morning-past, day-history, paste-numbers, api-lookup, storage-fuzz, injection and mobile-scan
   (Playwright). Render it in a real browser at 320, 360, 390 and 430 px and look at it. Past
   failures all shipped because nobody opened the page.
 - Keep it simple. His words: KISS. Don't add features he didn't ask for.
@@ -305,7 +268,7 @@ the same shape; change all three together. Wordmark in the app header stays live
 
 ## Not done yet
 
-- **Recipes from a recipe book**: to be supplied; add as `MENU` dinners with macros from the USDA table.
+- **The coach's next nutrition plan** after 19 Dec: update `PLANMEALS`, `PLAN_TO`.
 - **The website**: the next phase, not started.
 - **Notifications** to remind him to log: deferred.
 - Real-device check of the on-screen keyboard in the sheets.
