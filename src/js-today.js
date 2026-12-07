@@ -16,8 +16,8 @@
     for (var i = 0; i < MEALS.length; i++) if (!handled(MEALS[i][0])) return MEALS[i][0];
     return null;
   }
-  var SHORT = { egx: "Eggs", oil: "Oil", chk: "Chicken", ric: "Rice", pot: "Potato", swt: "Sweet potato" };
-  function shortName(cat, id) { return SHORT[id] || food(cat, id)[1].split(",")[0]; }
+  var SHORT = { egg: "Eggs", chk: "Chicken", ric: "Rice", whe: "Whey", veg: "Veg", mi5: "Beef mince", sir: "Steak", cod: "White fish", tst: "Toast" };
+  function shortName(pt) { return SHORT[pt.id] || pt.name.split(",")[0]; }
   function count(list, key) {
     var st = S.ticks[key] || {}, n = 0;
     list.forEach(function (it) { if (st[it[0]]) n++; });
@@ -36,7 +36,7 @@
       var q, w, none = pt.skip || (!pt.noun && pt.g === 0);
       if (none)         { q = "none"; w = esc(pt.name) + '<span class="gs">' + (pt.skip ? "protein covers the fat" : TRIM.on && DAY === TODAY ? "trimmed for today" : "not needed today") + "</span>"; }
       else if (pt.noun) { q = esc(pt.n); w = esc(pt.noun) + '<span class="gs">' + esc(pt.sub) + "</span>"; }
-      else              { q = esc(pt.g) + " g"; w = esc(pt.name); }
+      else              { q = esc(pt.g) + " g"; w = esc(pt.name) + (pt.note ? '<span class="gs">' + esc(pt.note) + "</span>" : ""); }
       var off = pt.off || (toggle && sk[i]);
       if (toggle && !none) {
         return '<button class="item tg' + (off ? " off" : "") + '" data-sk="' + i + '" aria-pressed="' + !off + '" aria-label="' + esc(pt.name) + ', ' + (off ? "skipped" : "eating") + '">' +
@@ -91,63 +91,19 @@
   // meal, never protein), up to 250 kcal. Whatever is left goes to tomorrow, up to 300.
   var COACH = { margin: 150, today: 250 };
   var TRIM = { on: false, fatFrac: 0, carbFrac: 0, over: 0, goal: 0, achieved: 0, fatG: 0, carbG: 0 };
-  function remTot() {
-    var o = { k: 0, f: 0, c: 0, cNoPre: 0 };
-    MEALS.forEach(function (m) {
-      if (handled(m[0])) return;
-      var t = buildMeal(m[0]).tot;
-      o.k += t.k; if (m[0] === "m2") return;
-      o.f += t.f; o.c += t.c; if (m[0] !== "m4") o.cNoPre += t.c;
-    });
-    return o;
-  }
-  function plainBuild(id) {
-    var keep = TRIM.on; TRIM.on = false;
-    var b = buildMeal(id); TRIM.on = keep;
-    return b;
-  }
-  function coachRefresh() {
-    TRIM.on = false; TRIM.fatFrac = 0; TRIM.carbFrac = 0; TRIM.goal = 0; TRIM.achieved = 0; TRIM.fatG = 0; TRIM.carbG = 0;
-    if (DAY !== TODAY) return;   // no trimming a day that is already over
-    var tg = todayTarget(), eatenK = eatenOn(DAY).k, plain = remTot();
-    TRIM.over = eatenK + plain.k - tg.k;   // where the day lands if the rest of the plan is eaten as written
-    if (TRIM.over <= COACH.margin || plain.k === 0) return;
-    TRIM.goal = Math.min(TRIM.over, COACH.today);
-    TRIM.on = true;
-    TRIM.fatFrac = Math.min(0.5, TRIM.goal / 9 / Math.max(plain.f, 1));
-    var now = remTot(), i;
-    for (i = 0; i < 3; i++) {           // a fat source that is already skipped gives nothing back, so aim again
-      TRIM.achieved = plain.k - now.k;
-      if (TRIM.achieved >= TRIM.goal - 10 || TRIM.fatFrac >= 0.5) break;
-      TRIM.fatFrac = Math.min(0.5, TRIM.fatFrac + (TRIM.goal - TRIM.achieved) / 9 / Math.max(plain.f, 1));
-      now = remTot();
-    }
-    TRIM.achieved = plain.k - now.k;
-    if (TRIM.achieved < TRIM.goal - 10) {   // then carbs, a quarter at most
-      TRIM.carbFrac = Math.min(0.25, (TRIM.goal - TRIM.achieved) / 4 / Math.max(plain.cNoPre, 1));
-      now = remTot();
-      TRIM.achieved = plain.k - now.k;
-    }
-    TRIM.fatG = plain.f - now.f;
-    TRIM.carbG = plain.c - now.c;
-  }
+  // From 6 Dec the plan is the coach's, fixed: nothing is trimmed. (The trim above served the own plan.)
+  function coachRefresh() { TRIM.on = false; TRIM.over = 0; TRIM.achieved = 0; }
 
-  // ── title, the thirteen weeks ──
-  function isBreakWeek(w) { for (var i = 0; i < PHASES.length; i++) if (PHASES[i].n === "Diet break" && w >= PHASES[i].w[0] && w <= PHASES[i].w[1]) return true; return false; }
+  // ── title: the weeks of the coach's plan ──
   function renderTop() {
     renderDayNav();
-    var wk = weekNumber(), ph = currentPhase();
-    var d = Math.max(0, dayDiff(START, TODAY)), frac = Math.round(Math.min(1, ((d % 7) + 1) / 7) * 100);
-    var html = "";
-    for (var w = 1; w <= 13; w++) {
-      var first = false;
-      PHASES.forEach(function (p) { if (p.w[0] === w && w !== 1) first = true; });
-      var cls = "wk" + (first ? " gap" : "") + (isBreakWeek(w) ? " brk" : "") + (w < wk ? " past" : (w === wk ? " now" : ""));
-      html += '<i class="' + cls + '"' + (w === wk ? ' style="--f:' + frac + '%"' : "") + "></i>";
-    }
+    var ph = currentPhase(), wk = planWeek(), n = Math.max(2, wk), ended = TODAY > PLAN_TO;
+    var d = Math.max(0, dayDiff(PLAN_FROM, TODAY)), frac = Math.round(Math.min(1, ((d % 7) + 1) / 7) * 100), html = "";
+    for (var w = 1; w <= n; w++) html += '<i class="wk' + (w < wk ? " past" : (w === wk ? " now" : "")) + '"' + (w === wk ? ' style="--f:' + frac + '%"' : "") + "></i>";
     $("weeks").innerHTML = html;
-    $("weeks").setAttribute("aria-label", "Week " + wk + " of 13, " + ph.n);
-    $("wkL").textContent = "Week " + wk + " of 13 · " + ph.n;
+    var lab = ended ? "Coach plan ended 19 Dec · same numbers until the next" : "Coach plan · week " + wk + " of " + n;
+    $("weeks").setAttribute("aria-label", lab);
+    $("wkL").textContent = lab;
     $("wkR").textContent = fmt(ph.kcal) + " kcal a day";
   }
 
@@ -160,6 +116,7 @@
       if (!hasLog(DAY)) return "Nothing logged for this day. Tick the meals you ate.";
       return (left >= 0 ? fmt(left) + " kcal under" : fmt(-left) + " kcal over") + " the target. " + (pLeft > 0 ? "Protein is " + pLeft + " g short." : "Protein is covered.");
     }
+    if (left < 0 && DAY >= PLAN_FROM) return fmt(-left) + " kcal over the plan. Tomorrow’s plan stays the same.";
     if (left < 0) {
       var over = -left;
       return over <= COACH.margin ? "Inside the 150 kcal margin, so tomorrow stays the same."
@@ -174,7 +131,7 @@
       if (still > COACH.margin) s += " Still " + fmt(still) + " kcal over, so tomorrow drops by " + Math.min(300, still) + ".";
       return s;
     }
-    if (off && TRIM.over <= COACH.margin) return "Your off-plan food is inside the 150 kcal margin, so the plan stays as written.";
+    if (off && DAY < PLAN_FROM && TRIM.over <= COACH.margin) return "Your off-plan food is inside the 150 kcal margin, so the plan stays as written.";
     if (!todo) return pLeft > 0 ? "All meals logged. Protein is " + pLeft + " g short." : "All meals logged. Protein is covered.";
     var meals = todo + (todo === 1 ? " meal" : " meals") + " to go";
     return pLeft > 0 ? meals + ", " + pLeft + " g protein still to eat." : "Protein is covered. " + meals + ".";
@@ -206,13 +163,13 @@
   // ── the day ──
   var justAte = null, revealNext = false, eatenOpen = false;
   function rowHtml(m) {
-    var id = m[0], b = mealView(id), pick = pickFor(id), done = isDone(id), skd = isSkipped(id);
-    var dish = dishFor(id), names = dish ? (id === "m2" ? "Box · " : "") + dish.n : m[6].map(function (cat) { return shortName(cat, pick[cat]); }).join(" · ") + (id === "m1" ? " · Milk" : "");
+    var id = m[0], b = mealView(id), done = isDone(id), skd = isSkipped(id);
+    var names = esc(b.parts.filter(eatable).map(shortName).join(" · "));
     var sn = done && snapOf(DAY, id);
     if (sn) {
       var off = [], on = [];
       sn.parts.forEach(function (pt) { if (pt.off) off.push(pt.name.toLowerCase()); else if (eatable(pt)) on.push(pt.name.split(",")[0]); });
-      if (off.length) names = on.join(" · ") + " · skipped " + off.join(", ");
+      if (off.length) names = esc(on.join(" · ") + " · skipped " + off.join(", "));
     }
     if (skd) names = "Skipped";
     return '<div class="mslot" data-m="' + id + '"><div class="mrow' + (done ? " done" : "") + (skd ? " skipped" : "") + '">' +
@@ -236,37 +193,40 @@
     if (sn) sn.parts.forEach(function (pt) { if (pt.off) off.push(pt.name); });
     return '<div class="skipslot">' + (off.length ? "Not eaten: " + esc(off.join(", ").toLowerCase()) + " · −" + ((sn.full || sn.tot).k - sn.tot.k) + " kcal" : "Tap an item you didn’t eat to take it off.") + "</div>";
   }
-  function trimNote(id) {
-    if (!TRIM.on || handled(id)) return "";
-    var d = plainBuild(id).tot.k - buildMeal(id).tot.k;
-    return d >= 5 ? '<div class="trimnote">−' + d + " kcal to cover your off-plan food</div>" : "";
-  }
-  // Lunch is last night's box; dinner says what to cook for two.
+  // Anything with meat or rice is cooked his coach's way.
   function prepNote(id) {
-    if (id === "m2") return '<div class="prepnote">Last night’s dinner, from the box. Nothing to cook.</div>';
-    if (id !== "m5") return "";
-    return '<div class="prepnote"><b>Cook for two</b> (weights before cooking): ' + cookList(cookParts(DAY)) + ". Split it in two: one plate tonight, one box for tomorrow’s lunch.</div>";
+    return id === "m2" || id === "m3" || id === "m5" ? '<div class="prepnote">Weighed raw. Grill, bake or boil with cooking spray, no oil or butter.</div>' : "";
   }
-  // What goes in the pan for two portions, in the units you shop and cook in.
-  function cookList(parts) {
-    return parts.map(function (pt) {
-      if (pt.noun) {
-        var k, nn = pt.noun;
-        for (k in PIECE) if (PIECE[k].one === pt.noun || PIECE[k].many === pt.noun) nn = pt.n === 1 ? PIECE[k].one : PIECE[k].many;
-        return pt.n + " " + esc(nn);
-      }
-      var nm = pt.name.toLowerCase().split(", ");
-      return pt.g + " g " + esc(nm[1] === "dry" ? "dry " + nm[0] : nm.join(", "));
-    }).join(", ");
+  // Swap pickers for a meal not yet eaten: protein at the same raw weight, any unsalted nuts, the breakfast bread.
+  // A swap holds from the day it is made (swapOn).
+  function swapsHtml(id) {
+    if (isDone(id) || isSkipped(id)) return "";
+    var h = "";
+    PLANMEALS[id].forEach(function (it) {
+      if (Array.isArray(it) || it === "milk") return;
+      var cur = itemOn(DAY, it)[1];
+      h += '<label class="frow"><span class="fk">' + it.n + '</span><select class="fsel" data-swap="' + it.k + '" aria-label="Swap the ' + it.n.toLowerCase() + '">' +
+        it.o.map(function (o) {
+          var r = food(o[0], o[1]), pc = PIECE[o[1]], amt = it.k !== "bread" ? "" : " · " + (pc ? Math.round(o[2] / pc.g) + " slices" : o[2] + " g");
+          return '<option value="' + o[1] + '"' + (o[1] === cur ? " selected" : "") + ">" + esc(r[1].split(",")[0]) + amt + (o === it.o[0] ? "" : " · " + swapDelta(it, o)) + "</option>";
+        }).join("") + "</select></label>";
+    });
+    return h ? '<div class="fgroup swaps">' + h + "</div>" : "";
+  }
+  function setSwap(k, v) {
+    if (!S.swap[DAY]) S.swap[DAY] = {};
+    S.swap[DAY][k] = v;
+    FREE = {};
+    MEALS.forEach(function (m) { if (!isDone(m[0])) clearSkip(m[0]); });
+    save(); refresh(); if (sh && sh.view === "meal") paintSheet();
   }
   function cardHtml(m) {
-    var id = m[0], b = selView(id), hits = methodsFor(id);
+    var id = m[0], b = selView(id);
     return '<div class="mslot next" data-m="' + id + '"><div class="mcard">' +
       '<div class="mhead"><h3>' + m[2] + '</h3><span class="tm">' + m[1] + "</span></div>" +
-      '<div class="mac">' + macLine(b.tot) + "</div>" + trimNote(id) +
-      '<div class="items">' + itemsHtml(b.parts, id) + "</div>" + skipSlot(b) + prepNote(id) +
+      '<div class="mac">' + macLine(b.tot) + "</div>" +
+      '<div class="items">' + itemsHtml(b.parts, id) + "</div>" + skipSlot(b) + swapsHtml(id) + prepNote(id) +
       (b.allOff ? '<button class="bigbtn skip" data-skipmeal="' + id + '">Skip ' + m[2].toLowerCase() + "</button>" : '<button class="bigbtn" data-ate="' + id + '">Ate it</button>') +
-      (hits.length ? '<button class="sbtn rec" data-rec="' + id + '" style="width:100%;margin-top:10px">How to cook</button>' : "") +
       "</div></div>";
   }
   // Eaten meals fold into one row, so the open meal stays where you left your thumb.
@@ -725,35 +685,13 @@
   }
 
   function viewMeal() {
-    var id = sh.meal, m = mealById(id), done = isDone(id), skd = isSkipped(id), b = done ? mealView(id) : selView(id), pick = pickFor(id), hits = methodsFor(id);
-    var foods = "";
-    if (pick.protein && RED[pick.protein] && id !== "m2") {
-      var cur = S.done[id] || "medium-rare";
-      foods += '<label class="frow"><span class="fk">Cooked</span><select class="fsel" data-done="' + id + '" aria-label="How to cook it">' +
-        ["rare", "medium-rare", "medium", "medium-well", "well done"].map(function (d) {
-          return '<option value="' + d + '"' + (d === cur ? " selected" : "") + ">" + d + "</option>";
-        }).join("") + "</select></label>";
-    }
+    var id = sh.meal, m = mealById(id), done = isDone(id), skd = isSkipped(id), b = done ? mealView(id) : selView(id);
     return phead(m[2], m[1] + " · " + macLine(b.tot), false) +
-      '<div class="pbody"><div class="items big">' + itemsHtml(b.parts, skd ? null : id) + "</div>" + (done ? doneSlot(id) : (skd ? "" : skipSlot(b) + trimNote(id))) + prepNote(id) +
-      (foods ? '<div class="fgroup" style="margin-top:12px">' + foods + "</div>" : "") + "</div>" +
+      '<div class="pbody"><div class="items big">' + itemsHtml(b.parts, skd ? null : id) + "</div>" + (done ? doneSlot(id) : (skd ? "" : skipSlot(b))) +
+      swapsHtml(id) + prepNote(id) + "</div>" +
       '<div class="pfoot">' + (skd ? '<button class="bigbtn" data-unskip="' + id + '">Undo skip</button>'
         : (!done && b.allOff ? '<button class="bigbtn skip" data-skipmeal="' + id + '">Skip ' + m[2].toLowerCase() + "</button>"
-        : '<button class="bigbtn' + (done ? " on" : "") + '" data-ate="' + id + '">' + (done ? "Undo eaten" : "Ate it") + "</button>")) +
-      (hits.length ? '<button class="sbtn rec" data-rec="' + id + '">How to cook</button>' : "") + "</div>";
-  }
-
-  function viewRec() {
-    var id = sh.meal, m = mealById(id), pick = pickFor(id), hits = methodsFor(id);
-    var combo = ["protein", "carb", "fat"].map(function (c) { return pick[c] ? food(c, pick[c])[1] : null; }).filter(Boolean).join(" + ");
-    function block(r, key, fin) {
-      return '<div class="rpick' + (fin ? " fin" : "") + '"><button class="rp-head" data-pick="' + key + '" aria-expanded="false">' +
-        '<span class="rp-main"><span class="rp-n">' + r.n + '</span><span class="rp-k">' + r.k + "</span></span>" +
-        '<span class="rp-t">' + r.t + "<small>min</small></span><span class=\"rp-go\" aria-hidden=\"true\"></span></button>" +
-        '<div class="rp-body"><div><ol>' + r.s.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ol></div></div></div>";
-    }
-    return phead("Methods", esc(m[2]) + " · " + esc(combo), true) +
-      '<div class="pbody">' + hits.map(function (r, i) { return block(r, String(i), false); }).join("") + "</div>";
+        : '<button class="bigbtn' + (done ? " on" : "") + '" data-ate="' + id + '">' + (done ? "Undo eaten" : "Ate it") + "</button>")) + "</div>";
   }
 
   function viewList(kind) {
@@ -963,7 +901,7 @@
     if (el && el.scrollIntoView) el.scrollIntoView({ block: "start", behavior: RM() ? "auto" : "smooth" });
   }
   function paintSheet() {
-    var h = sh.view === "meal" ? viewMeal() : sh.view === "rec" ? viewRec()
+    var h = sh.view === "meal" ? viewMeal()
           : sh.view === "add" ? viewAdd() : sh.view === "photo" ? viewPhoto() : sh.view === "days" ? viewDays() : sh.view === "sync" ? viewSync() : viewList(sh.view);
     $("panel").innerHTML = h;
   }
@@ -1021,7 +959,6 @@
       if (was) paintSheet(); else closeSheet();
       return;
     }
-    if (t.hasAttribute("data-rec")) { sh = { view: "rec", meal: t.getAttribute("data-rec") }; paintSheet(); return; }
     if (t.hasAttribute("data-pick")) {
       var wrap = t.parentElement, open = wrap.classList.contains("open");
       [].forEach.call($("panel").querySelectorAll(".rpick.open"), function (el) {
@@ -1073,9 +1010,8 @@
     paintAdd();
   });
   $("panel").addEventListener("change", function (ev) {
-    var dn = ev.target.getAttribute("data-done"), eg = ev.target.getAttribute("data-eggs");
-    if (dn) { S.done[dn] = ev.target.value; save(); return; }
-    if (eg) { S.eggs[eg] = parseInt(ev.target.value, 10); clearSkip(eg); save(); paintSheet(); refresh(); return; }
+    var sw = ev.target.getAttribute("data-swap");
+    if (sw) { setSwap(sw, ev.target.value); return; }
     if (ev.target.id === "aUnit" && sh && sh.amt) { sh.amt.u = ev.target.value; calcAmount(); syncAddFromDraft(); }
     if (ev.target.id === "lblFile" && ev.target.files && ev.target.files[0]) { syncAdd(); askLabel(ev.target.files[0]); }
   });
@@ -1091,6 +1027,10 @@
   $("scrim").addEventListener("click", closeSheet);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && sh) closeSheet(); });
 
+  $("meals").addEventListener("change", function (ev) {
+    var sw = ev.target.getAttribute && ev.target.getAttribute("data-swap");
+    if (sw) setSwap(sw, ev.target.value);
+  });
   $("meals").addEventListener("click", function (ev) {
     var t = ev.target.closest("[data-ate],[data-open],[data-rec],[data-egroup],[data-sk],[data-skipmeal],[data-unskip]");
     if (!t) return;
@@ -1104,7 +1044,6 @@
       return;
     }
     if (t.hasAttribute("data-ate")) { toggleAte(t.getAttribute("data-ate")); return; }
-    if (t.hasAttribute("data-rec")) { openSheet({ view: "rec", meal: t.getAttribute("data-rec") }); return; }
     openSheet({ view: "meal", meal: t.getAttribute("data-open") });
   });
   $("more").addEventListener("click", function (ev) {

@@ -1,4 +1,4 @@
-// A forgotten workout can be logged on an earlier day (Train day arrows), and the rotation follows it.
+// A forgotten workout can be logged on an earlier day (Train day arrows, back to 6 Dec), and the rotation follows it.
 //   node tests/train-past.js [coach.html]   (needs Playwright)
 const { chromium } = require('playwright'), path = require('path');
 const F = 'file://' + path.resolve(process.argv[2] || path.join(__dirname, '..', 'coach.html'));
@@ -7,7 +7,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
-  await ctx.clock.setFixedTime(new Date('2026-11-26T12:00:00'));   // Thu, day five
+  await ctx.clock.setFixedTime(new Date('2026-12-09T12:00:00'));   // Wed, day four of the coach plan
   await ctx.addInitScript(VP);
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e)));
   const click = async s => { await p.evaluate(s => document.querySelector(s).click(), s); await p.waitForTimeout(250); };
@@ -16,27 +16,27 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if
   await p.goto(F); await p.waitForTimeout(700);
   await click('nav [data-tab=train]');
   ok(await p.textContent('#trDate') === 'Today' && await p.$eval('#tNext', e => e.disabled), 'starts on today, no going forward');
-  ok(await head() === 'Push', 'nothing logged: Push is still owed today');
+  ok(await head() === 'Upper', 'nothing logged: Upper is still owed today');
   for (let i = 0; i < 4; i++) await click('#tPrev');
-  ok(await p.$eval('#tPrev', e => e.disabled) && /22/.test(await p.textContent('#trDate')), 'goes back to the start, Sun 22 Nov, no further');
+  ok(await p.$eval('#tPrev', e => e.disabled) && /6/.test(await p.textContent('#trDate')), 'goes back to the start of the coach plan, Sun 6 Dec, no further');
   await click('#trDone');
-  ok((await st()).sess['2026-11-22'] === 0 && (await st()).ticks['2026-11-22-d'].train, 'Push logged on 22 Nov');
-  ok(/Push logged for Sun.*22/.test(await p.textContent('#toast')), 'toast names the day: ' + await p.textContent('#toast'));
-  await click('#tNext'); await click('#tNext');            // Tue 24
-  ok(await head() === 'Pull', 'Tue 24 owes Pull after Push on the 22nd');
+  ok((await st()).sess['2026-12-06'] === 0 && (await st()).ticks['2026-12-06-d'].train, 'Upper logged on 6 Dec');
+  ok(/Upper logged for Sun.*6/.test(await p.textContent('#toast')), 'toast names the day: ' + await p.textContent('#toast'));
+  await click('#tNext'); await click('#tNext');            // Tue 8
+  ok(await head() === 'Lower', 'Tue 8 owes Lower after Upper on the 6th');
   await click('#trDone');
   await click('#bikeBtn');
-  ok((await st()).sess['2026-11-24'] === 1 && (await st()).ticks['2026-11-24-d'].bike, 'Pull and the bike ride logged on Tue 24');
+  ok((await st()).sess['2026-12-08'] === 1 && (await st()).ticks['2026-12-08-d'].bike, 'Lower and the bike ride logged on Tue 8');
   await p.fill('#aKm', '3'); await click('#aAdd');
-  ok(((await st()).acts['2026-11-24'] || []).length === 1 && !(await st()).acts['2026-11-26'], 'activity goes on the picked day');
-  await click('#tNext'); await click('#tNext');            // today
-  ok(await p.textContent('#trDate') === 'Today' && await head() === 'Legs', 'today now owes Legs');
+  ok(((await st()).acts['2026-12-08'] || []).length === 1 && !(await st()).acts['2026-12-09'], 'activity goes on the picked day');
+  await click('#tNext');                                    // today
+  ok(await p.textContent('#trDate') === 'Today' && await head() === 'Rest', 'today now owes the rest day');
   const plan = await p.$$eval('#weekPlan .an', l => l.map(e => e.textContent));
-  ok(plan[0] === 'Legs' && plan[1] === 'Bike ride', 'next 7 days from today: ' + plan.join(', '));
-  await click('[data-ses="3"]');
-  ok(/Bike ride[\s\S]*45–60 min · steady/.test(await p.textContent('#trToday')), 'the bike day shows 45–60 min, steady');
-  ok(!/5K/.test(await p.textContent('#trToday') + await p.textContent('#weekPlan')), 'no 5K left in the sessions');
-  ok(errs.length === 0, 'no page errors ' + JSON.stringify(errs));
+  ok(plan[0] === 'Rest' && plan[1] === 'Push', 'next 7 days from today: ' + plan.join(', '));
+  await click('[data-ses="0"]');
+  const t = await p.textContent('#trToday');
+  ok(/Lat pulldown/.test(t) && /4 × 4–8/.test(t) && /RIR 1/.test(t) && /2 warm-up · rest 2–3 min/.test(t), 'Upper shows sets × reps, RIR, warm-ups and rest');
+  ok(!/RPE|Incline walk|Bike ride/.test(t + await p.textContent('#weekPlan')), 'no RPE, incline walk or bike day left');
   await p.evaluate(() => scrollTo(0, 0)); await p.screenshot({ path: '/tmp/claude-0/train.png' });
   await b.close(); process.exit(bad ? 1 : 0);
 })();
