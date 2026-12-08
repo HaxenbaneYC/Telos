@@ -41,9 +41,9 @@
     for (var i = 0; i < 7; i++) {
       var d = shift(TODAY, -i);
       if (dayDiff(START, d) < 0) continue;
-      possible += MEALS.length;
+      possible += mealsOn(d).length;
       var t = S.ticks[d] || {}, any = 0;
-      MEALS.forEach(function (m) { if (t[m[0]]) { ticked++; any++; } });
+      mealsOn(d).forEach(function (m) { if (t[m[0]]) { ticked++; any++; } });
       if (any || (S.extras[d] || []).length) loggedDays++;
       if (eatenOn(d).p >= phaseOn(d).p * 0.9) proteinDays++;
     }
@@ -309,9 +309,9 @@
   });
   function renderPhases() {
     var cur = currentPhase();
-    $("phases").innerHTML = [[PHASES[0], "22 Nov – 5 Dec"], [PLANPH, "from 6 Dec · this round to 19 Dec"]].map(function (x) {
+    $("phases").innerHTML = [[PHASES[0], "22 Nov – 5 Dec", "Own plan"], [PLANS[0].ph, "6–7 Dec", "Coach plan, first sheet"], [PLANPH, "from 8 Dec · this round to 19 Dec", "Coach plan"]].map(function (x) {
       var p = x[0], now = p === cur;
-      return '<div class="phrow' + (now ? " now" : "") + '"><div class="pb"><div class="pn">' + (p === PLANPH ? "Coach plan" : "Own plan") + "<small>" + x[1] + '</small></div><div class="pd">' + p.d +
+      return '<div class="phrow' + (now ? " now" : "") + '"><div class="pb"><div class="pn">' + x[2] + "<small>" + x[1] + '</small></div><div class="pd">' + p.d +
         '</div></div><div class="pk">' + fmt(p.kcal) + "</div></div>";
     }).join("");
   }
@@ -319,9 +319,11 @@
 
   // ── Food: how to cook it and the coach's rules, then the shopping list ──
   function renderMenu() {
-    var raw = {}, order = [];
-    ["m2", "m3", "m5"].forEach(function (id) {
-      planOn(TODAY).out[id].parts.forEach(function (pt) {
+    var raw = {}, order = [], cooked = [];
+    mealsOn(TODAY).forEach(function (m) {
+      if (!itemsOn(TODAY, m[0]).some(function (it) { return !Array.isArray(it) && it.n === "Protein"; })) return;
+      cooked.push(m[2].replace("Meal ", ""));
+      planOn(TODAY).out[m[0]].parts.forEach(function (pt) {
         if (pt.cat === "fat") return;
         if (!raw[pt.name]) { raw[pt.name] = 0; order.push(pt.name); }
         raw[pt.name] += pt.g;
@@ -330,10 +332,10 @@
     var day = order.map(function (n) { return raw[n] + " g " + esc(n.split(",")[0].toLowerCase()); }).join(", ");
     function acc(id, t, sub, items) { return accHtml(id, false, t, sub, "", '<div class="acc-in"><ul>' + items.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul></div>"); }
     $("menuList").innerHTML =
-      acc("cook1", "Cook it", "Meals 2, 3 and 5 for a day: " + day, [
+      acc("cook1", "Cook it", "Meals " + cooked.join(" and ") + " for a day: " + day, [
         "Weigh it all raw. For one day today that is " + day + ".",
         "Chicken or other meat: grill, bake or air-fry with cooking spray. Season with salt-free spices, hot sauce or a low-calorie sauce.",
-        "Rice: boil it. Veg: steam, boil or roast with spray.",
+        "Rice or pasta: boil it. Potato: boil or bake it. Veg: steam, boil or roast with spray.",
         "Cook two days at once and keep the boxes in the fridge. Weigh the raw amounts before cooking, then split the cooked food evenly."]) +
       acc("rules1", "Your coach’s rules", "No frying, no oil or butter", [
         "Grilled, boiled or baked. Never fried. No oil or butter: low-calorie cooking spray.",
@@ -341,12 +343,14 @@
         "2–3 hours between meals. You can move meals around, and eat two together if you have to.",
         "The meals before and after training stay the same. Eat the pre-workout meal 1–2 hours before.",
         "Hot sauce, low-calorie sauces and stevia are fine. Up to 2 diet colas a day, as long as the water is in.",
-        "Go easy on salt. Tuna 3 times a week at most."]) +
-      acc("swap1", "Your swaps", "Protein, nuts and the breakfast bread", [
-        "Protein: any protein at the same raw weight, 160 g. Lean ones (chicken, turkey, white fish, prawns, 5% beef, trimmed sirloin) keep the numbers close. Salmon, thigh and ribeye add 30–200 kcal a meal; the swap picker shows how much.",
+        "Go easy on salt. Tuna 3 times a week at most.",
+        "No cheat meals for now. Your coach plans them by your progress and gives you a date."]) +
+      acc("swap1", "Your swaps", "Protein, carbs, nuts and the bread", [
+        "Protein: chicken, fish, prawns or meat, 200 g raw. Lean ones (chicken, turkey, white fish, prawns, 5% beef, trimmed sirloin) keep the numbers close. Salmon adds about 175 kcal a meal, ribeye about 260; the swap picker shows how much.",
+        "Carbs in meals 2 and 4: 80 g rice, 80 g pasta or 300 g potato, all raw. Rice and pasta are about the same; potato is about 60 kcal less.",
         "Nuts: any unsalted nuts, same weight. Walnuts and hazelnuts are a little higher.",
-        "Breakfast: 60 g oats, 4 slices of brown toast (about 100 g) or 80 g sourdough are the same carbs, about 41 g, and 220–250 kcal. One sourdough slice can weigh 40 to 100 g, so weigh it: 80 g is one big slice.",
-        "Milk: 250 ml semi-skimmed for the coffee is in the plan, about 115 kcal."]) +
+        "Meal 1: 100 g brown toast (about 4 slices) is the coach’s. 80 g sourdough or 60 g oats are the same carbs, about 41 g, and 220–250 kcal. One sourdough slice can weigh 40 to 100 g, so weigh it.",
+        "Milk: 200 ml skimmed for the coffee and 200 ml in the shake, about 70 kcal each."]) +
       acc("supp1", "Supplements and water", "4 L water a day", [
         "Omega 3: 2 capsules after the first meal.", "Multivitamin: 1 after the first meal.",
         "Creatine: 5 g after training.", "Whey: only the scoop in the plan.", "Water: 4 L a day."]);
@@ -361,15 +365,15 @@
       x.amt += amt;
     }
     function part(pt) {
-      if (pt.name === "Milk") { add("Semi-skimmed milk", "dairy", pt.g, "ml"); return; }
+      if (ML[pt.id]) { add(pt.name, "dairy", pt.g, "ml"); return; }
       if (pt.id === "egg") { add("Eggs", "dairy", pt.n, ""); return; }
       if (pt.id === "tst") { add("Brown toast", "carb", pt.n, "slices"); return; }
-      var g = pt.id === "whe" ? "other" : pt.id === "veg" ? "veg" : pt.cat === "protein" ? "meat" : pt.cat === "carb" ? "carb" : "other";
+      var g = pt.id === "whe" || pt.id === "ban" ? "other" : pt.id === "veg" ? "veg" : pt.cat === "protein" ? "meat" : pt.cat === "carb" ? "carb" : "other";
       add(pt.id === "veg" ? "Mixed veg" : pt.id === "whe" ? "Whey protein" : pt.name + (pt.cat === "fat" ? ", unsalted" : ""), g, pt.g, "g");
     }
     for (var k = 0; k < 7; k++) {
       var pl = planOn(shift(TODAY, k)).out;
-      MEALS.forEach(function (m) { pl[m[0]].parts.forEach(part); });
+      mealsOn(shift(TODAY, k)).forEach(function (m) { pl[m[0]].parts.forEach(part); });
     }
     function amount(x) {
       if (x.unit === "ml") return (Math.ceil(x.amt / 500) / 2).toFixed(1).replace(/\.0$/, "") + " L";
@@ -409,9 +413,17 @@
     for (var i = 0; i < 7; i++) { var t = S.ticks[shift(TODAY, -i) + "-d"]; if (t && t.bike) n++; }
     return n;
   }
+  // His coach's cardio, at least 4 times a week: treadmill, incline 10, speed 4, 30 minutes. Counted Monday to Sunday for the week of the day picked.
+  function cardioWeek() {
+    var dow = (parseISO(TDAY).getDay() + 6) % 7, mon = shift(TDAY, -dow), n = 0;
+    for (var i = 0; i < 7; i++) { var t = S.ticks[shift(mon, i) + "-d"]; if (t && t.cardio) n++; }
+    return n;
+  }
   function renderBike() {
-    var t = S.ticks[TDAY + "-d"], on = !!(t && t.bike), n = rideCount();
-    $("trBike").innerHTML = '<button class="trow' + (on ? " on" : "") + '" id="bikeBtn" aria-pressed="' + on + '"><span class="chk2"></span><span class="tb"><b>3 km bike ride</b><i>' +
+    var t = S.ticks[TDAY + "-d"], on = !!(t && t.bike), n = rideCount(), c = !!(t && t.cardio), cn = cardioWeek();
+    $("trBike").innerHTML = '<button class="trow' + (c ? " on" : "") + '" id="cardioBtn" aria-pressed="' + c + '"><span class="chk2"></span><span class="tb"><b>Cardio · 30 min incline walk</b><i>' +
+      "Treadmill incline 10, speed 4 · " + cn + " of 4 this week" + (cn >= 4 ? " ✓" : "") + "</i></span></button>" +
+      '<button class="trow' + (on ? " on" : "") + '" id="bikeBtn" aria-pressed="' + on + '"><span class="chk2"></span><span class="tb"><b>3 km bike ride</b><i>' +
       (n ? n + (n === 1 ? " ride" : " rides") + " in the last 7 days · " + (n * 3) + " km" : "Tick it on the days you ride") + "</i></span></button>";
   }
   // Other activity: a run, ride, scooter or walk on top of the gym and the daily 3 km. It is logged for the day picked on Train (TDAY) and counted in km, not in calories.
@@ -530,10 +542,10 @@
         "<p>Training works with food and sleep: 7–9 hours a night, and the meals as written.</p></div>");
   }
   $("trBike").addEventListener("click", function (ev) {
-    if (!ev.target.closest("#bikeBtn")) return;
-    var key = TDAY + "-d";
+    var btn = ev.target.closest("#bikeBtn, #cardioBtn"); if (!btn) return;
+    var key = TDAY + "-d", f = btn.id === "cardioBtn" ? "cardio" : "bike";
     if (!S.ticks[key]) S.ticks[key] = {};
-    if (S.ticks[key].bike) delete S.ticks[key].bike; else S.ticks[key].bike = true;
+    if (S.ticks[key][f]) delete S.ticks[key][f]; else S.ticks[key][f] = true;
     save(); renderBike(); renderMore();
   });
   $("tPrev").addEventListener("click", function () { TDAY = shift(TDAY, -1); trSel = null; renderTrain(); });

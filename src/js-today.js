@@ -13,10 +13,11 @@
   function isSkipped(id) { return !!(S.skipped[DAY] && S.skipped[DAY][id]); }
   function handled(id) { return isDone(id) || isSkipped(id); }   // eaten, or deliberately not eaten
   function nextMeal() {
-    for (var i = 0; i < MEALS.length; i++) if (!handled(MEALS[i][0])) return MEALS[i][0];
+    var ms = mealsOn(DAY);
+    for (var i = 0; i < ms.length; i++) if (!handled(ms[i][0])) return ms[i][0];
     return null;
   }
-  var SHORT = { egg: "Eggs", chk: "Chicken", ric: "Rice", whe: "Whey", veg: "Veg", mi5: "Beef mince", sir: "Steak", cod: "White fish", tst: "Toast" };
+  var SHORT = { egg: "Eggs", chk: "Chicken", ric: "Rice", whe: "Whey", veg: "Veg", mi5: "Beef mince", sir: "Steak", cod: "White fish", tst: "Toast", msk: "Milk", mss: "Milk", pas: "Pasta", pot: "Potato", ban: "Banana" };
   function shortName(pt) { return SHORT[pt.id] || pt.name.split(",")[0]; }
   function count(list, key) {
     var st = S.ticks[key] || {}, n = 0;
@@ -110,7 +111,7 @@
   // ── the summary ──
   function finding(tg, e, left) {
     var todo = 0;
-    MEALS.forEach(function (m) { if (!handled(m[0])) todo++; });
+    mealsOn(DAY).forEach(function (m) { if (!handled(m[0])) todo++; });
     var pLeft = tg.p - e.p, off = (S.extras[DAY] || []).length;
     if (DAY !== TODAY) {
       if (!hasLog(DAY)) return "Nothing logged for this day. Tick the meals you ate.";
@@ -195,19 +196,20 @@
   }
   // Anything with meat or rice is cooked his coach's way.
   function prepNote(id) {
-    return id === "m2" || id === "m3" || id === "m5" ? '<div class="prepnote">Weighed raw. Grill, bake or boil with cooking spray, no oil or butter.</div>' : "";
+    var meat = itemsOn(DAY, id).some(function (it) { return !Array.isArray(it) && it.n === "Protein"; });
+    return meat ? '<div class="prepnote">Weighed raw. Grill, bake or boil with cooking spray, no oil or butter.</div>' : "";
   }
   // Swap pickers for a meal not yet eaten: protein at the same raw weight, any unsalted nuts, the breakfast bread.
   // A swap holds from the day it is made (swapOn).
   function swapsHtml(id) {
     if (isDone(id) || isSkipped(id)) return "";
     var h = "";
-    PLANMEALS[id].forEach(function (it) {
-      if (Array.isArray(it) || it === "milk") return;
+    itemsOn(DAY, id).forEach(function (it) {
+      if (Array.isArray(it)) return;
       var cur = itemOn(DAY, it)[1];
       h += '<label class="frow"><span class="fk">' + it.n + '</span><select class="fsel" data-swap="' + it.k + '" aria-label="Swap the ' + it.n.toLowerCase() + '">' +
         it.o.map(function (o) {
-          var r = food(o[0], o[1]), pc = PIECE[o[1]], amt = it.k !== "bread" ? "" : " · " + (pc ? Math.round(o[2] / pc.g) + " slices" : o[2] + " g");
+          var r = food(o[0], o[1]), pc = PIECE[o[1]], amt = it.k !== "bread" && it.n !== "Carbs" ? "" : " · " + (pc ? Math.round(o[2] / pc.g) + " slices" : o[2] + " g");
           return '<option value="' + o[1] + '"' + (o[1] === cur ? " selected" : "") + ">" + esc(r[1].split(",")[0]) + amt + (o === it.o[0] ? "" : " · " + swapDelta(it, o)) + "</option>";
         }).join("") + "</select></label>";
     });
@@ -217,7 +219,7 @@
     if (!S.swap[DAY]) S.swap[DAY] = {};
     S.swap[DAY][k] = v;
     FREE = {};
-    MEALS.forEach(function (m) { if (!isDone(m[0])) clearSkip(m[0]); });
+    mealsOn(DAY).forEach(function (m) { if (!isDone(m[0])) clearSkip(m[0]); });
     save(); refresh(); if (sh && sh.view === "meal") paintSheet();
   }
   function cardHtml(m) {
@@ -231,21 +233,21 @@
   }
   // Eaten meals fold into one row, so the open meal stays where you left your thumb.
   function renderMeals() {
-    var nx = nextMeal(), html = "", eaten = MEALS.filter(function (m) { return isDone(m[0]); }), ek = 0;
+    var MS = mealsOn(DAY), nx = nextMeal(), html = "", eaten = MS.filter(function (m) { return isDone(m[0]); }), ek = 0;
     if (eaten.length) {
       eaten.forEach(function (m) { ek += mealView(m[0]).tot.k; });
       html += '<div class="egroup' + (eatenOpen ? " open" : "") + (justAte ? " just" : "") + '" data-m="eg">' +
-        '<button class="ehead" data-egroup aria-expanded="' + eatenOpen + '"><span class="ek">Eaten</span><span class="ec">' + eaten.length + " of " + MEALS.length +
+        '<button class="ehead" data-egroup aria-expanded="' + eatenOpen + '"><span class="ek">Eaten</span><span class="ec">' + eaten.length + " of " + MS.length +
         '</span><span class="ev">' + fmt(ek) + ' kcal</span><i class="chev"></i></button>' +
         '<div class="ebody"><div>' + eaten.map(rowHtml).join("") + "</div></div></div>";
     }
-    MEALS.forEach(function (m) {
+    MS.forEach(function (m) {
       if (isDone(m[0])) return;
       html += m[0] === nx ? cardHtml(m) : rowHtml(m);
     });
     if (!nx) {
-      var nsk = MEALS.filter(function (m) { return isSkipped(m[0]); }).length;
-      html += '<div class="alldone"><b>Done.</b> ' + (nsk ? (MEALS.length - nsk) + " meals logged, " + nsk + " skipped." : "All five meals are logged.") + "</div>";
+      var nsk = MS.filter(function (m) { return isSkipped(m[0]); }).length;
+      html += '<div class="alldone"><b>Done.</b> ' + (nsk ? (MS.length - nsk) + " meals logged, " + nsk + " skipped." : "All " + (MS.length === 4 ? "four" : "five") + " meals are logged.") + "</div>";
     }
     $("meals").innerHTML = html;
     justAte = null;
@@ -601,7 +603,8 @@
   function dayName(d) { return parseISO(d).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }); }
   function hasLog(d) {
     var t = S.ticks[d] || {}, k = S.skipped[d] || {}, i;
-    for (i = 0; i < MEALS.length; i++) if (t[MEALS[i][0]] || k[MEALS[i][0]]) return true;
+    var ms = mealsOn(d);
+    for (i = 0; i < ms.length; i++) if (t[ms[i][0]] || k[ms[i][0]]) return true;
     return !!(S.extras[d] && S.extras[d].length);
   }
   function renderDayNav() {

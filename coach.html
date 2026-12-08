@@ -924,7 +924,7 @@
   <section class="view" id="v-food" hidden>
     <div class="gut">
       <div class="titlerow"><h1>Food</h1></div>
-      <p class="lede">Your coach&rsquo;s plan: the same five meals every day, everything weighed raw.</p>
+      <p class="lede">Your coach&rsquo;s plan: the same four meals every day, everything weighed raw.</p>
       <div class="label">Cooking and rules</div>
       <div class="list" id="menuList"></div>
       <div class="label">Shopping list</div>
@@ -8865,8 +8865,8 @@
     }, DAYKEY);
     x.picks = mapOf(x.picks, function (m) { return isObj(m) ? mapOf(m, function (v) { return str(v, 12); }, MEALKEY) : undefined; }, MEALKEY);
     x.done = mapOf(x.done, function (v) { return str(v, 20); }, MEALKEY);
-    // swaps (coach plan): day -> { bread | nut | m2p | m3p | m5p : food id }
-    x.swap = mapOf(x.swap, function (m) { return isObj(m) ? mapOf(m, function (v) { return /^[a-z0-9]{2,5}$/.test(v) ? v : undefined; }, /^(bread|nut|m[235]p)$/) : undefined; }, /^\d{4}-\d{2}-\d{2}$/);
+    // swaps (coach plan): day -> { bread | nut | m2p..m5p | m2c..m5c : food id }
+    x.swap = mapOf(x.swap, function (m) { return isObj(m) ? mapOf(m, function (v) { return /^[a-z0-9]{2,5}$/.test(v) ? v : undefined; }, /^(bread|nut|m[2-5][pc])$/) : undefined; }, /^\d{4}-\d{2}-\d{2}$/);
     x.snap = mapOf(x.snap, function (day) {
       return isObj(day) ? mapOf(day, function (s) {
         var t = isObj(s) ? macros(s.tot) : undefined;
@@ -8936,6 +8936,8 @@
       ["tst", "Brown toast",        252, 12.4, 3.5, 42.7],
       ["oat", "Oats, dry",          378, 13.2, 6.7, 67.8],
       ["veg", "Mixed veg",           20,  1,   0.2, 4],
+      ["msk", "Skimmed milk",        34,  3.4, 0.1, 5],
+      ["mss", "Semi-skimmed milk",   46,  3.5, 1.7, 4.7],
       ["mus", "Muesli",             360, 10,   6,   65],
       ["tor", "Flour wrap",         297,  8,   7.6, 49.3],
       ["ban", "Banana",              89,  1.1, 0.3, 23],
@@ -8987,34 +8989,43 @@
     if (!pc) { var r = round5(g); return { g: r }; }
     return pieces(id, Math.max(1, Math.round(g / pc.g)));
   }
-  // The coach's five meals, the same every day, weighed raw. [id, time, name]. Ticks, skips and snapshots key on the id.
-  var MEALS = [
-    ["m1", "08:30", "Breakfast"],
-    ["m2", "11:30", "Meal 2"],
-    ["m3", "14:30", "Meal 3"],
-    ["m4", "17:30", "Snack"],
-    ["m5", "21:00", "Meal 5"]
-  ];
-  // Milk for the day's coffee rides with breakfast (his coach allows 250 ml). Semi-skimmed, per 100 ml.
-  var MILK = { ml: 250, k: 46, p: 3.5, f: 1.7, c: 4.7 };
-
+  // Milk is weighed in ml. Per 100 ml.
+  var ML = { mss: "semi-skimmed", msk: "skimmed" };
   // His swaps (his coach's rules, Dec 2026): any protein at the same raw weight; any unsalted nuts at the same weight;
-  // breakfast oats can be bread. 60 g oats, 80 g sourdough and 4 slices of brown toast (about 100 g) carry the same
-  // carbs (about 41 g) and calories (220–250). Sourdough is the default: he eats it already.
+  // breakfast bread can change. 60 g oats, 80 g sourdough and 4 slices of brown toast (about 100 g) carry the same
+  // carbs (about 41 g) and calories (220–250).
   var PRO = ["chk", "tur", "mi5", "sir", "cod", "prw", "tun", "sal", "thi", "rib"];
   var NUTS = ["alm", "pea", "cas", "wal", "pis", "haz"];
   function opts(cat, ids, g) { return ids.map(function (id) { return [cat, id, g]; }); }
-  var VEG = ["carb", "veg", 50];
-  // an item is [category, food id, grams], or a swap { k: key, n: label, o: [items] } whose first option is the coach's
-  var PLANMEALS = {
-    m1: [["protein", "egg", 200], { k: "bread", n: "Bread", o: [["carb", "sou", 80], ["carb", "tst", 100], ["carb", "oat", 60]] },
-         { k: "nut", n: "Nuts", o: opts("fat", NUTS, 20) }, "milk"],
-    m2: [{ k: "m2p", n: "Protein", o: opts("protein", PRO, 160) }, ["carb", "ric", 100], VEG],
-    m3: [{ k: "m3p", n: "Protein", o: opts("protein", PRO, 160) }, ["carb", "ric", 100], VEG],
-    m4: [["protein", "whe", 30]],
-    m5: [{ k: "m5p", n: "Protein", o: opts("protein", PRO, 160) }, ["carb", "ric", 80], { k: "nut", n: "Nuts", o: opts("fat", NUTS, 10) }, VEG]
-  };
-  var NOTE = { sou: "one big slice · weigh it", tst: "4 slices should weigh about 100 g", tun: "3 times a week at most" };
+  // An item is [category, food id, grams], or a swap { k: key, n: label, o: [items] } whose first option is the coach's.
+  // Plans are dated: a day eats the latest plan that has started. Ticks, skips and snapshots key on the meal id.
+  var PLANS = [
+    { from: "2026-12-06", n: "Five meals",
+      meals: [["m1", "08:30", "Breakfast"], ["m2", "11:30", "Meal 2"], ["m3", "14:30", "Meal 3"], ["m4", "17:30", "Snack"], ["m5", "21:00", "Meal 5"]],
+      items: {
+        m1: [["protein", "egg", 200], { k: "bread", n: "Bread", o: [["carb", "sou", 80], ["carb", "tst", 100], ["carb", "oat", 60]] },
+             { k: "nut", n: "Nuts", o: opts("fat", NUTS, 20) }, ["carb", "mss", 250]],
+        m2: [{ k: "m2p", n: "Protein", o: opts("protein", PRO, 160) }, ["carb", "ric", 100], ["carb", "veg", 50]],
+        m3: [{ k: "m3p", n: "Protein", o: opts("protein", PRO, 160) }, ["carb", "ric", 100], ["carb", "veg", 50]],
+        m4: [["protein", "whe", 30]],
+        m5: [{ k: "m5p", n: "Protein", o: opts("protein", PRO, 160) }, ["carb", "ric", 80], { k: "nut", n: "Nuts", o: opts("fat", NUTS, 10) }, ["carb", "veg", 50]]
+      } },
+    // The coach's second sheet (7 Dec): four meals. Meal 3 is the shake; carbs can be rice, pasta or potato.
+    { from: "2026-12-08", n: "Four meals",
+      meals: [["m1", "08:30", "Meal 1"], ["m2", "12:00", "Meal 2"], ["m3", "16:00", "Meal 3"], ["m4", "20:30", "Meal 4"]],
+      items: {
+        m1: [["protein", "egg", 200], { k: "bread", n: "Bread", o: [["carb", "tst", 100], ["carb", "sou", 80], ["carb", "oat", 60]] },
+             { k: "nut", n: "Nuts", o: opts("fat", NUTS, 20) }, ["carb", "msk", 200]],
+        m2: [{ k: "m2p", n: "Protein", o: opts("protein", PRO, 200) }, { k: "m2c", n: "Carbs", o: [["carb", "ric", 80], ["carb", "pas", 80], ["carb", "pot", 300]] }],
+        m3: [["carb", "ban", 200], ["protein", "whe", 30], ["carb", "msk", 200], { k: "nut", n: "Nuts", o: opts("fat", NUTS, 20) }],
+        m4: [{ k: "m4p", n: "Protein", o: opts("protein", PRO, 200) }, { k: "m4c", n: "Carbs", o: [["carb", "ric", 80], ["carb", "pas", 80], ["carb", "pot", 300]] },
+             ["carb", "veg", 125]]
+      } }
+  ];
+  function planVer(d) { for (var i = PLANS.length - 1; i > 0; i--) if (d >= PLANS[i].from) return PLANS[i]; return PLANS[0]; }
+  function mealsOn(d) { return planVer(d).meals; }
+  function itemsOn(d, id) { return planVer(d).items[id] || []; }
+  var NOTE = { sou: "one big slice · weigh it", tst: "4 slices should weigh about 100 g", tun: "3 times a week at most", ban: "weigh it: 2 small or 1½ large" };
   // A swap made on a day holds from that day on, until it is changed again.
   function swapOn(d, k) {
     var best = null, v = null, x;
@@ -9022,34 +9033,31 @@
     return v;
   }
   function itemOn(d, it) {
-    if (Array.isArray(it) || it === "milk") return it;
+    if (Array.isArray(it)) return it;
     var v = swapOn(d, it.k);
     for (var i = 0; i < it.o.length; i++) if (it.o[i][1] === v) return it.o[i];
     return it.o[0];
   }
   function part(it, sw) {
-    if (it === "milk") {
-      var u0 = MILK.ml / 100;
-      return { cat: "carb", g: MILK.ml, n: MILK.ml, noun: "ml milk", sub: "semi-skimmed, coffee", name: "Milk",
-        t: { k: MILK.k * u0, p: MILK.p * u0, f: MILK.f * u0, c: MILK.c * u0 } };
-    }
     var r = food(it[0], it[1]), g = it[2], u = g / 100, pc = PIECE[it[1]];
     var pt = { cat: it[0], g: g, name: r[1], id: it[1], t: { k: r[2] * u, p: r[3] * u, f: r[4] * u, c: r[5] * u } };
     if (pc) { var n = Math.round(g / pc.g); pt.n = n; pt.noun = n === 1 ? pc.one : pc.many; pt.sub = g + " g"; }
+    if (ML[it[1]]) { pt.n = g; pt.noun = "ml milk"; pt.sub = ML[it[1]]; }
     if (NOTE[it[1]]) pt.note = NOTE[it[1]];
     if (sw) pt.sw = sw;
     return pt;
   }
   function mealOn(d, id) {
-    var parts = PLANMEALS[id].map(function (it) { return part(itemOn(d, it), it.k); });
+    var parts = itemsOn(d, id).map(function (it) { return part(itemOn(d, it), it.k); });
     var raw = { k: 0, p: 0, f: 0, c: 0 };
     parts.forEach(function (pt) { raw.k += pt.t.k; raw.p += pt.t.p; raw.f += pt.t.f; raw.c += pt.t.c; });
-    return { parts: parts, raw: raw, m: mealById(id),
+    return { parts: parts, raw: raw, m: mealById(id, d),
              tot: { k: Math.round(raw.k), p: Math.round(raw.p), f: Math.round(raw.f), c: Math.round(raw.c) } };
   }
-  function mealById(id) {
-    for (var i = 0; i < MEALS.length; i++) if (MEALS[i][0] === id) return MEALS[i];
-    return MEALS[0];
+  function mealById(id, d) {
+    var ms = mealsOn(d || DAY);
+    for (var i = 0; i < ms.length; i++) if (ms[i][0] === id) return ms[i];
+    return ms[0];
   }
   // what a swap would change on that day's meal, for the picker: "+41 kcal"
   function swapDelta(it, opt) { var a = part(it.o[0]).t.k, b = part(opt).t.k, d = Math.round(b - a); return d ? (d > 0 ? "+" : "−") + Math.abs(d) + " kcal" : "same kcal"; }
@@ -9058,20 +9066,21 @@
   function planOn(d) {
     if (FREE[d]) return FREE[d];
     var out = {};
-    MEALS.forEach(function (m) { out[m[0]] = mealOn(d, m[0]); });
+    mealsOn(d).forEach(function (m) { out[m[0]] = mealOn(d, m[0]); });
     return (FREE[d] = { out: out });
   }
   function dayPlan() { return planOn(DAY).out; }
   function buildMeal(mealId) { return dayPlan()[mealId]; }
-  // The coach's plan as written, with the coffee milk: the day's target from 6 Dec.
-  var PLANPH = (function () {
+  // Each plan as written, with the coach's defaults: the day's target.
+  PLANS.forEach(function (pl) {
     var t = { k: 0, p: 0, f: 0, c: 0 };
-    MEALS.forEach(function (m) {
-      PLANMEALS[m[0]].forEach(function (it) { var x = part(Array.isArray(it) || it === "milk" ? it : it.o[0]).t; t.k += x.k; t.p += x.p; t.f += x.f; t.c += x.c; });
+    pl.meals.forEach(function (m) {
+      pl.items[m[0]].forEach(function (it) { var x = part(Array.isArray(it) ? it : it.o[0]).t; t.k += x.k; t.p += x.p; t.f += x.f; t.c += x.c; });
     });
-    return { n: "Coach plan", kcal: Math.round(t.k / 5) * 5, p: Math.round(t.p), f: Math.round(t.f), c: Math.round(t.c),
-      d: "Five fixed meals, weighed raw. Grilled, baked or boiled, no oil. Beat one number in the gym every week." };
-  })();
+    pl.ph = { n: "Coach plan", kcal: Math.round(t.k / 5) * 5, p: Math.round(t.p), f: Math.round(t.f), c: Math.round(t.c),
+      d: (pl.meals.length === 4 ? "Four" : "Five") + " fixed meals, weighed raw. Grilled, baked or boiled, no oil. Beat one number in the gym every week." };
+  });
+  var PLANPH = PLANS[PLANS.length - 1].ph;
 
   var DAILY = [
     ["protein", "Protein hit", ""],
@@ -9119,7 +9128,7 @@
   // week of the coach's plan, 1 from 6 Dec
   function planWeek(d) { return Math.max(1, Math.floor(dayDiff(PLAN_FROM, d || TODAY) / 7) + 1); }
   function phaseOn(iso) {
-    if (iso >= PLAN_FROM) return PLANPH;
+    if (iso >= PLAN_FROM) return planVer(iso).ph;
     var d = dayDiff(START, iso), w = d < 0 ? 1 : Math.min(13, Math.floor(d / 7) + 1);
     for (var i=0;i<PHASES.length;i++) if (w>=PHASES[i].w[0]&&w<=PHASES[i].w[1]) return PHASES[i];
     return PHASES[PHASES.length-1];
@@ -9127,7 +9136,7 @@
   function currentPhase() { return phaseOn(TODAY); }
   function eatenOn(d) {
     var t = S.ticks[d]||{}, o = {k:0,p:0,f:0,c:0};
-    MEALS.forEach(function(m){ if(t[m[0]]){ var b=snapTot(d,m[0]); o.k+=b.k;o.p+=b.p;o.f+=b.f;o.c+=b.c; } });
+    mealsOn(d).forEach(function(m){ if(t[m[0]]){ var b=snapTot(d,m[0]); o.k+=b.k;o.p+=b.p;o.f+=b.f;o.c+=b.c; } });
     (S.extras[d]||[]).forEach(function(e){ o.k+=e.k||0;o.p+=e.p||0;o.f+=e.f||0;o.c+=e.c||0; });
     // whole numbers: extras carry decimals, and a float sum must never reach the screen or an "over?" test
     o.k=Math.round(o.k); o.p=Math.round(o.p); o.f=Math.round(o.f); o.c=Math.round(o.c);
@@ -9164,10 +9173,11 @@
   function isSkipped(id) { return !!(S.skipped[DAY] && S.skipped[DAY][id]); }
   function handled(id) { return isDone(id) || isSkipped(id); }   // eaten, or deliberately not eaten
   function nextMeal() {
-    for (var i = 0; i < MEALS.length; i++) if (!handled(MEALS[i][0])) return MEALS[i][0];
+    var ms = mealsOn(DAY);
+    for (var i = 0; i < ms.length; i++) if (!handled(ms[i][0])) return ms[i][0];
     return null;
   }
-  var SHORT = { egg: "Eggs", chk: "Chicken", ric: "Rice", whe: "Whey", veg: "Veg", mi5: "Beef mince", sir: "Steak", cod: "White fish", tst: "Toast" };
+  var SHORT = { egg: "Eggs", chk: "Chicken", ric: "Rice", whe: "Whey", veg: "Veg", mi5: "Beef mince", sir: "Steak", cod: "White fish", tst: "Toast", msk: "Milk", mss: "Milk", pas: "Pasta", pot: "Potato", ban: "Banana" };
   function shortName(pt) { return SHORT[pt.id] || pt.name.split(",")[0]; }
   function count(list, key) {
     var st = S.ticks[key] || {}, n = 0;
@@ -9261,7 +9271,7 @@
   // ── the summary ──
   function finding(tg, e, left) {
     var todo = 0;
-    MEALS.forEach(function (m) { if (!handled(m[0])) todo++; });
+    mealsOn(DAY).forEach(function (m) { if (!handled(m[0])) todo++; });
     var pLeft = tg.p - e.p, off = (S.extras[DAY] || []).length;
     if (DAY !== TODAY) {
       if (!hasLog(DAY)) return "Nothing logged for this day. Tick the meals you ate.";
@@ -9346,19 +9356,20 @@
   }
   // Anything with meat or rice is cooked his coach's way.
   function prepNote(id) {
-    return id === "m2" || id === "m3" || id === "m5" ? '<div class="prepnote">Weighed raw. Grill, bake or boil with cooking spray, no oil or butter.</div>' : "";
+    var meat = itemsOn(DAY, id).some(function (it) { return !Array.isArray(it) && it.n === "Protein"; });
+    return meat ? '<div class="prepnote">Weighed raw. Grill, bake or boil with cooking spray, no oil or butter.</div>' : "";
   }
   // Swap pickers for a meal not yet eaten: protein at the same raw weight, any unsalted nuts, the breakfast bread.
   // A swap holds from the day it is made (swapOn).
   function swapsHtml(id) {
     if (isDone(id) || isSkipped(id)) return "";
     var h = "";
-    PLANMEALS[id].forEach(function (it) {
-      if (Array.isArray(it) || it === "milk") return;
+    itemsOn(DAY, id).forEach(function (it) {
+      if (Array.isArray(it)) return;
       var cur = itemOn(DAY, it)[1];
       h += '<label class="frow"><span class="fk">' + it.n + '</span><select class="fsel" data-swap="' + it.k + '" aria-label="Swap the ' + it.n.toLowerCase() + '">' +
         it.o.map(function (o) {
-          var r = food(o[0], o[1]), pc = PIECE[o[1]], amt = it.k !== "bread" ? "" : " · " + (pc ? Math.round(o[2] / pc.g) + " slices" : o[2] + " g");
+          var r = food(o[0], o[1]), pc = PIECE[o[1]], amt = it.k !== "bread" && it.n !== "Carbs" ? "" : " · " + (pc ? Math.round(o[2] / pc.g) + " slices" : o[2] + " g");
           return '<option value="' + o[1] + '"' + (o[1] === cur ? " selected" : "") + ">" + esc(r[1].split(",")[0]) + amt + (o === it.o[0] ? "" : " · " + swapDelta(it, o)) + "</option>";
         }).join("") + "</select></label>";
     });
@@ -9368,7 +9379,7 @@
     if (!S.swap[DAY]) S.swap[DAY] = {};
     S.swap[DAY][k] = v;
     FREE = {};
-    MEALS.forEach(function (m) { if (!isDone(m[0])) clearSkip(m[0]); });
+    mealsOn(DAY).forEach(function (m) { if (!isDone(m[0])) clearSkip(m[0]); });
     save(); refresh(); if (sh && sh.view === "meal") paintSheet();
   }
   function cardHtml(m) {
@@ -9382,21 +9393,21 @@
   }
   // Eaten meals fold into one row, so the open meal stays where you left your thumb.
   function renderMeals() {
-    var nx = nextMeal(), html = "", eaten = MEALS.filter(function (m) { return isDone(m[0]); }), ek = 0;
+    var MS = mealsOn(DAY), nx = nextMeal(), html = "", eaten = MS.filter(function (m) { return isDone(m[0]); }), ek = 0;
     if (eaten.length) {
       eaten.forEach(function (m) { ek += mealView(m[0]).tot.k; });
       html += '<div class="egroup' + (eatenOpen ? " open" : "") + (justAte ? " just" : "") + '" data-m="eg">' +
-        '<button class="ehead" data-egroup aria-expanded="' + eatenOpen + '"><span class="ek">Eaten</span><span class="ec">' + eaten.length + " of " + MEALS.length +
+        '<button class="ehead" data-egroup aria-expanded="' + eatenOpen + '"><span class="ek">Eaten</span><span class="ec">' + eaten.length + " of " + MS.length +
         '</span><span class="ev">' + fmt(ek) + ' kcal</span><i class="chev"></i></button>' +
         '<div class="ebody"><div>' + eaten.map(rowHtml).join("") + "</div></div></div>";
     }
-    MEALS.forEach(function (m) {
+    MS.forEach(function (m) {
       if (isDone(m[0])) return;
       html += m[0] === nx ? cardHtml(m) : rowHtml(m);
     });
     if (!nx) {
-      var nsk = MEALS.filter(function (m) { return isSkipped(m[0]); }).length;
-      html += '<div class="alldone"><b>Done.</b> ' + (nsk ? (MEALS.length - nsk) + " meals logged, " + nsk + " skipped." : "All five meals are logged.") + "</div>";
+      var nsk = MS.filter(function (m) { return isSkipped(m[0]); }).length;
+      html += '<div class="alldone"><b>Done.</b> ' + (nsk ? (MS.length - nsk) + " meals logged, " + nsk + " skipped." : "All " + (MS.length === 4 ? "four" : "five") + " meals are logged.") + "</div>";
     }
     $("meals").innerHTML = html;
     justAte = null;
@@ -9752,7 +9763,8 @@
   function dayName(d) { return parseISO(d).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }); }
   function hasLog(d) {
     var t = S.ticks[d] || {}, k = S.skipped[d] || {}, i;
-    for (i = 0; i < MEALS.length; i++) if (t[MEALS[i][0]] || k[MEALS[i][0]]) return true;
+    var ms = mealsOn(d);
+    for (i = 0; i < ms.length; i++) if (t[ms[i][0]] || k[ms[i][0]]) return true;
     return !!(S.extras[d] && S.extras[d].length);
   }
   function renderDayNav() {
@@ -10415,9 +10427,9 @@
     for (var i = 0; i < 7; i++) {
       var d = shift(TODAY, -i);
       if (dayDiff(START, d) < 0) continue;
-      possible += MEALS.length;
+      possible += mealsOn(d).length;
       var t = S.ticks[d] || {}, any = 0;
-      MEALS.forEach(function (m) { if (t[m[0]]) { ticked++; any++; } });
+      mealsOn(d).forEach(function (m) { if (t[m[0]]) { ticked++; any++; } });
       if (any || (S.extras[d] || []).length) loggedDays++;
       if (eatenOn(d).p >= phaseOn(d).p * 0.9) proteinDays++;
     }
@@ -10683,9 +10695,9 @@
   });
   function renderPhases() {
     var cur = currentPhase();
-    $("phases").innerHTML = [[PHASES[0], "22 Nov – 5 Dec"], [PLANPH, "from 6 Dec · this round to 19 Dec"]].map(function (x) {
+    $("phases").innerHTML = [[PHASES[0], "22 Nov – 5 Dec", "Own plan"], [PLANS[0].ph, "6–7 Dec", "Coach plan, first sheet"], [PLANPH, "from 8 Dec · this round to 19 Dec", "Coach plan"]].map(function (x) {
       var p = x[0], now = p === cur;
-      return '<div class="phrow' + (now ? " now" : "") + '"><div class="pb"><div class="pn">' + (p === PLANPH ? "Coach plan" : "Own plan") + "<small>" + x[1] + '</small></div><div class="pd">' + p.d +
+      return '<div class="phrow' + (now ? " now" : "") + '"><div class="pb"><div class="pn">' + x[2] + "<small>" + x[1] + '</small></div><div class="pd">' + p.d +
         '</div></div><div class="pk">' + fmt(p.kcal) + "</div></div>";
     }).join("");
   }
@@ -10693,9 +10705,11 @@
 
   // ── Food: how to cook it and the coach's rules, then the shopping list ──
   function renderMenu() {
-    var raw = {}, order = [];
-    ["m2", "m3", "m5"].forEach(function (id) {
-      planOn(TODAY).out[id].parts.forEach(function (pt) {
+    var raw = {}, order = [], cooked = [];
+    mealsOn(TODAY).forEach(function (m) {
+      if (!itemsOn(TODAY, m[0]).some(function (it) { return !Array.isArray(it) && it.n === "Protein"; })) return;
+      cooked.push(m[2].replace("Meal ", ""));
+      planOn(TODAY).out[m[0]].parts.forEach(function (pt) {
         if (pt.cat === "fat") return;
         if (!raw[pt.name]) { raw[pt.name] = 0; order.push(pt.name); }
         raw[pt.name] += pt.g;
@@ -10704,10 +10718,10 @@
     var day = order.map(function (n) { return raw[n] + " g " + esc(n.split(",")[0].toLowerCase()); }).join(", ");
     function acc(id, t, sub, items) { return accHtml(id, false, t, sub, "", '<div class="acc-in"><ul>' + items.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul></div>"); }
     $("menuList").innerHTML =
-      acc("cook1", "Cook it", "Meals 2, 3 and 5 for a day: " + day, [
+      acc("cook1", "Cook it", "Meals " + cooked.join(" and ") + " for a day: " + day, [
         "Weigh it all raw. For one day today that is " + day + ".",
         "Chicken or other meat: grill, bake or air-fry with cooking spray. Season with salt-free spices, hot sauce or a low-calorie sauce.",
-        "Rice: boil it. Veg: steam, boil or roast with spray.",
+        "Rice or pasta: boil it. Potato: boil or bake it. Veg: steam, boil or roast with spray.",
         "Cook two days at once and keep the boxes in the fridge. Weigh the raw amounts before cooking, then split the cooked food evenly."]) +
       acc("rules1", "Your coach’s rules", "No frying, no oil or butter", [
         "Grilled, boiled or baked. Never fried. No oil or butter: low-calorie cooking spray.",
@@ -10715,12 +10729,14 @@
         "2–3 hours between meals. You can move meals around, and eat two together if you have to.",
         "The meals before and after training stay the same. Eat the pre-workout meal 1–2 hours before.",
         "Hot sauce, low-calorie sauces and stevia are fine. Up to 2 diet colas a day, as long as the water is in.",
-        "Go easy on salt. Tuna 3 times a week at most."]) +
-      acc("swap1", "Your swaps", "Protein, nuts and the breakfast bread", [
-        "Protein: any protein at the same raw weight, 160 g. Lean ones (chicken, turkey, white fish, prawns, 5% beef, trimmed sirloin) keep the numbers close. Salmon, thigh and ribeye add 30–200 kcal a meal; the swap picker shows how much.",
+        "Go easy on salt. Tuna 3 times a week at most.",
+        "No cheat meals for now. Your coach plans them by your progress and gives you a date."]) +
+      acc("swap1", "Your swaps", "Protein, carbs, nuts and the bread", [
+        "Protein: chicken, fish, prawns or meat, 200 g raw. Lean ones (chicken, turkey, white fish, prawns, 5% beef, trimmed sirloin) keep the numbers close. Salmon adds about 175 kcal a meal, ribeye about 260; the swap picker shows how much.",
+        "Carbs in meals 2 and 4: 80 g rice, 80 g pasta or 300 g potato, all raw. Rice and pasta are about the same; potato is about 60 kcal less.",
         "Nuts: any unsalted nuts, same weight. Walnuts and hazelnuts are a little higher.",
-        "Breakfast: 60 g oats, 4 slices of brown toast (about 100 g) or 80 g sourdough are the same carbs, about 41 g, and 220–250 kcal. One sourdough slice can weigh 40 to 100 g, so weigh it: 80 g is one big slice.",
-        "Milk: 250 ml semi-skimmed for the coffee is in the plan, about 115 kcal."]) +
+        "Meal 1: 100 g brown toast (about 4 slices) is the coach’s. 80 g sourdough or 60 g oats are the same carbs, about 41 g, and 220–250 kcal. One sourdough slice can weigh 40 to 100 g, so weigh it.",
+        "Milk: 200 ml skimmed for the coffee and 200 ml in the shake, about 70 kcal each."]) +
       acc("supp1", "Supplements and water", "4 L water a day", [
         "Omega 3: 2 capsules after the first meal.", "Multivitamin: 1 after the first meal.",
         "Creatine: 5 g after training.", "Whey: only the scoop in the plan.", "Water: 4 L a day."]);
@@ -10735,15 +10751,15 @@
       x.amt += amt;
     }
     function part(pt) {
-      if (pt.name === "Milk") { add("Semi-skimmed milk", "dairy", pt.g, "ml"); return; }
+      if (ML[pt.id]) { add(pt.name, "dairy", pt.g, "ml"); return; }
       if (pt.id === "egg") { add("Eggs", "dairy", pt.n, ""); return; }
       if (pt.id === "tst") { add("Brown toast", "carb", pt.n, "slices"); return; }
-      var g = pt.id === "whe" ? "other" : pt.id === "veg" ? "veg" : pt.cat === "protein" ? "meat" : pt.cat === "carb" ? "carb" : "other";
+      var g = pt.id === "whe" || pt.id === "ban" ? "other" : pt.id === "veg" ? "veg" : pt.cat === "protein" ? "meat" : pt.cat === "carb" ? "carb" : "other";
       add(pt.id === "veg" ? "Mixed veg" : pt.id === "whe" ? "Whey protein" : pt.name + (pt.cat === "fat" ? ", unsalted" : ""), g, pt.g, "g");
     }
     for (var k = 0; k < 7; k++) {
       var pl = planOn(shift(TODAY, k)).out;
-      MEALS.forEach(function (m) { pl[m[0]].parts.forEach(part); });
+      mealsOn(shift(TODAY, k)).forEach(function (m) { pl[m[0]].parts.forEach(part); });
     }
     function amount(x) {
       if (x.unit === "ml") return (Math.ceil(x.amt / 500) / 2).toFixed(1).replace(/\.0$/, "") + " L";
@@ -10783,9 +10799,17 @@
     for (var i = 0; i < 7; i++) { var t = S.ticks[shift(TODAY, -i) + "-d"]; if (t && t.bike) n++; }
     return n;
   }
+  // His coach's cardio, at least 4 times a week: treadmill, incline 10, speed 4, 30 minutes. Counted Monday to Sunday for the week of the day picked.
+  function cardioWeek() {
+    var dow = (parseISO(TDAY).getDay() + 6) % 7, mon = shift(TDAY, -dow), n = 0;
+    for (var i = 0; i < 7; i++) { var t = S.ticks[shift(mon, i) + "-d"]; if (t && t.cardio) n++; }
+    return n;
+  }
   function renderBike() {
-    var t = S.ticks[TDAY + "-d"], on = !!(t && t.bike), n = rideCount();
-    $("trBike").innerHTML = '<button class="trow' + (on ? " on" : "") + '" id="bikeBtn" aria-pressed="' + on + '"><span class="chk2"></span><span class="tb"><b>3 km bike ride</b><i>' +
+    var t = S.ticks[TDAY + "-d"], on = !!(t && t.bike), n = rideCount(), c = !!(t && t.cardio), cn = cardioWeek();
+    $("trBike").innerHTML = '<button class="trow' + (c ? " on" : "") + '" id="cardioBtn" aria-pressed="' + c + '"><span class="chk2"></span><span class="tb"><b>Cardio · 30 min incline walk</b><i>' +
+      "Treadmill incline 10, speed 4 · " + cn + " of 4 this week" + (cn >= 4 ? " ✓" : "") + "</i></span></button>" +
+      '<button class="trow' + (on ? " on" : "") + '" id="bikeBtn" aria-pressed="' + on + '"><span class="chk2"></span><span class="tb"><b>3 km bike ride</b><i>' +
       (n ? n + (n === 1 ? " ride" : " rides") + " in the last 7 days · " + (n * 3) + " km" : "Tick it on the days you ride") + "</i></span></button>";
   }
   // Other activity: a run, ride, scooter or walk on top of the gym and the daily 3 km. It is logged for the day picked on Train (TDAY) and counted in km, not in calories.
@@ -10904,10 +10928,10 @@
         "<p>Training works with food and sleep: 7–9 hours a night, and the meals as written.</p></div>");
   }
   $("trBike").addEventListener("click", function (ev) {
-    if (!ev.target.closest("#bikeBtn")) return;
-    var key = TDAY + "-d";
+    var btn = ev.target.closest("#bikeBtn, #cardioBtn"); if (!btn) return;
+    var key = TDAY + "-d", f = btn.id === "cardioBtn" ? "cardio" : "bike";
     if (!S.ticks[key]) S.ticks[key] = {};
-    if (S.ticks[key].bike) delete S.ticks[key].bike; else S.ticks[key].bike = true;
+    if (S.ticks[key][f]) delete S.ticks[key][f]; else S.ticks[key][f] = true;
     save(); renderBike(); renderMore();
   });
   $("tPrev").addEventListener("click", function () { TDAY = shift(TDAY, -1); trSel = null; renderTrain(); });

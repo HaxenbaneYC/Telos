@@ -924,7 +924,7 @@
   <section class="view" id="v-food" hidden>
     <div class="gut">
       <div class="titlerow"><h1>Food</h1></div>
-      <p class="lede">Your coach&rsquo;s plan: the same five meals every day, everything weighed raw.</p>
+      <p class="lede">Your coach&rsquo;s plan: the same four meals every day, everything weighed raw.</p>
       <div class="label">Cooking and rules</div>
       <div class="list" id="menuList"></div>
       <div class="label">Shopping list</div>
@@ -1034,8 +1034,8 @@
     }, DAYKEY);
     x.picks = mapOf(x.picks, function (m) { return isObj(m) ? mapOf(m, function (v) { return str(v, 12); }, MEALKEY) : undefined; }, MEALKEY);
     x.done = mapOf(x.done, function (v) { return str(v, 20); }, MEALKEY);
-    // swaps (coach plan): day -> { bread | nut | m2p | m3p | m5p : food id }
-    x.swap = mapOf(x.swap, function (m) { return isObj(m) ? mapOf(m, function (v) { return /^[a-z0-9]{2,5}$/.test(v) ? v : undefined; }, /^(bread|nut|m[235]p)$/) : undefined; }, /^\d{4}-\d{2}-\d{2}$/);
+    // swaps (coach plan): day -> { bread | nut | m2p..m5p | m2c..m5c : food id }
+    x.swap = mapOf(x.swap, function (m) { return isObj(m) ? mapOf(m, function (v) { return /^[a-z0-9]{2,5}$/.test(v) ? v : undefined; }, /^(bread|nut|m[2-5][pc])$/) : undefined; }, /^\d{4}-\d{2}-\d{2}$/);
     x.snap = mapOf(x.snap, function (day) {
       return isObj(day) ? mapOf(day, function (s) {
         var t = isObj(s) ? macros(s.tot) : undefined;
