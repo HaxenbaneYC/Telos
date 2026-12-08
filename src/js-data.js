@@ -39,6 +39,8 @@
       ["tst", "Brown toast",        252, 12.4, 3.5, 42.7],
       ["oat", "Oats, dry",          378, 13.2, 6.7, 67.8],
       ["veg", "Mixed veg",           20,  1,   0.2, 4],
+      ["msk", "Skimmed milk",        34,  3.4, 0.1, 5],
+      ["mss", "Semi-skimmed milk",   46,  3.5, 1.7, 4.7],
       ["mus", "Muesli",             360, 10,   6,   65],
       ["tor", "Flour wrap",         297,  8,   7.6, 49.3],
       ["ban", "Banana",              89,  1.1, 0.3, 23],
@@ -90,34 +92,43 @@
     if (!pc) { var r = round5(g); return { g: r }; }
     return pieces(id, Math.max(1, Math.round(g / pc.g)));
   }
-  // The coach's five meals, the same every day, weighed raw. [id, time, name]. Ticks, skips and snapshots key on the id.
-  var MEALS = [
-    ["m1", "08:30", "Breakfast"],
-    ["m2", "11:30", "Meal 2"],
-    ["m3", "14:30", "Meal 3"],
-    ["m4", "17:30", "Snack"],
-    ["m5", "21:00", "Meal 5"]
-  ];
-  // Milk for the day's coffee rides with breakfast (his coach allows 250 ml). Semi-skimmed, per 100 ml.
-  var MILK = { ml: 250, k: 46, p: 3.5, f: 1.7, c: 4.7 };
-
+  // Milk is weighed in ml. Per 100 ml.
+  var ML = { mss: "semi-skimmed", msk: "skimmed" };
   // His swaps (his coach's rules, Dec 2026): any protein at the same raw weight; any unsalted nuts at the same weight;
-  // breakfast oats can be bread. 60 g oats, 80 g sourdough and 4 slices of brown toast (about 100 g) carry the same
-  // carbs (about 41 g) and calories (220–250). Sourdough is the default: he eats it already.
+  // breakfast bread can change. 60 g oats, 80 g sourdough and 4 slices of brown toast (about 100 g) carry the same
+  // carbs (about 41 g) and calories (220–250).
   var PRO = ["chk", "tur", "mi5", "sir", "cod", "prw", "tun", "sal", "thi", "rib"];
   var NUTS = ["alm", "pea", "cas", "wal", "pis", "haz"];
   function opts(cat, ids, g) { return ids.map(function (id) { return [cat, id, g]; }); }
-  var VEG = ["carb", "veg", 50];
-  // an item is [category, food id, grams], or a swap { k: key, n: label, o: [items] } whose first option is the coach's
-  var PLANMEALS = {
-    m1: [["protein", "egg", 200], { k: "bread", n: "Bread", o: [["carb", "sou", 80], ["carb", "tst", 100], ["carb", "oat", 60]] },
-         { k: "nut", n: "Nuts", o: opts("fat", NUTS, 20) }, "milk"],
-    m2: [{ k: "m2p", n: "Protein", o: opts("protein", PRO, 160) }, ["carb", "ric", 100], VEG],
-    m3: [{ k: "m3p", n: "Protein", o: opts("protein", PRO, 160) }, ["carb", "ric", 100], VEG],
-    m4: [["protein", "whe", 30]],
-    m5: [{ k: "m5p", n: "Protein", o: opts("protein", PRO, 160) }, ["carb", "ric", 80], { k: "nut", n: "Nuts", o: opts("fat", NUTS, 10) }, VEG]
-  };
-  var NOTE = { sou: "one big slice · weigh it", tst: "4 slices should weigh about 100 g", tun: "3 times a week at most" };
+  // An item is [category, food id, grams], or a swap { k: key, n: label, o: [items] } whose first option is the coach's.
+  // Plans are dated: a day eats the latest plan that has started. Ticks, skips and snapshots key on the meal id.
+  var PLANS = [
+    { from: "2026-12-06", n: "Five meals",
+      meals: [["m1", "08:30", "Breakfast"], ["m2", "11:30", "Meal 2"], ["m3", "14:30", "Meal 3"], ["m4", "17:30", "Snack"], ["m5", "21:00", "Meal 5"]],
+      items: {
+        m1: [["protein", "egg", 200], { k: "bread", n: "Bread", o: [["carb", "sou", 80], ["carb", "tst", 100], ["carb", "oat", 60]] },
+             { k: "nut", n: "Nuts", o: opts("fat", NUTS, 20) }, ["carb", "mss", 250]],
+        m2: [{ k: "m2p", n: "Protein", o: opts("protein", PRO, 160) }, ["carb", "ric", 100], ["carb", "veg", 50]],
+        m3: [{ k: "m3p", n: "Protein", o: opts("protein", PRO, 160) }, ["carb", "ric", 100], ["carb", "veg", 50]],
+        m4: [["protein", "whe", 30]],
+        m5: [{ k: "m5p", n: "Protein", o: opts("protein", PRO, 160) }, ["carb", "ric", 80], { k: "nut", n: "Nuts", o: opts("fat", NUTS, 10) }, ["carb", "veg", 50]]
+      } },
+    // The coach's second sheet (7 Dec): four meals. Meal 3 is the shake; carbs can be rice, pasta or potato.
+    { from: "2026-12-08", n: "Four meals",
+      meals: [["m1", "08:30", "Meal 1"], ["m2", "12:00", "Meal 2"], ["m3", "16:00", "Meal 3"], ["m4", "20:30", "Meal 4"]],
+      items: {
+        m1: [["protein", "egg", 200], { k: "bread", n: "Bread", o: [["carb", "tst", 100], ["carb", "sou", 80], ["carb", "oat", 60]] },
+             { k: "nut", n: "Nuts", o: opts("fat", NUTS, 20) }, ["carb", "msk", 200]],
+        m2: [{ k: "m2p", n: "Protein", o: opts("protein", PRO, 200) }, { k: "m2c", n: "Carbs", o: [["carb", "ric", 80], ["carb", "pas", 80], ["carb", "pot", 300]] }],
+        m3: [["carb", "ban", 200], ["protein", "whe", 30], ["carb", "msk", 200], { k: "nut", n: "Nuts", o: opts("fat", NUTS, 20) }],
+        m4: [{ k: "m4p", n: "Protein", o: opts("protein", PRO, 200) }, { k: "m4c", n: "Carbs", o: [["carb", "ric", 80], ["carb", "pas", 80], ["carb", "pot", 300]] },
+             ["carb", "veg", 125]]
+      } }
+  ];
+  function planVer(d) { for (var i = PLANS.length - 1; i > 0; i--) if (d >= PLANS[i].from) return PLANS[i]; return PLANS[0]; }
+  function mealsOn(d) { return planVer(d).meals; }
+  function itemsOn(d, id) { return planVer(d).items[id] || []; }
+  var NOTE = { sou: "one big slice · weigh it", tst: "4 slices should weigh about 100 g", tun: "3 times a week at most", ban: "weigh it: 2 small or 1½ large" };
   // A swap made on a day holds from that day on, until it is changed again.
   function swapOn(d, k) {
     var best = null, v = null, x;
@@ -125,34 +136,31 @@
     return v;
   }
   function itemOn(d, it) {
-    if (Array.isArray(it) || it === "milk") return it;
+    if (Array.isArray(it)) return it;
     var v = swapOn(d, it.k);
     for (var i = 0; i < it.o.length; i++) if (it.o[i][1] === v) return it.o[i];
     return it.o[0];
   }
   function part(it, sw) {
-    if (it === "milk") {
-      var u0 = MILK.ml / 100;
-      return { cat: "carb", g: MILK.ml, n: MILK.ml, noun: "ml milk", sub: "semi-skimmed, coffee", name: "Milk",
-        t: { k: MILK.k * u0, p: MILK.p * u0, f: MILK.f * u0, c: MILK.c * u0 } };
-    }
     var r = food(it[0], it[1]), g = it[2], u = g / 100, pc = PIECE[it[1]];
     var pt = { cat: it[0], g: g, name: r[1], id: it[1], t: { k: r[2] * u, p: r[3] * u, f: r[4] * u, c: r[5] * u } };
     if (pc) { var n = Math.round(g / pc.g); pt.n = n; pt.noun = n === 1 ? pc.one : pc.many; pt.sub = g + " g"; }
+    if (ML[it[1]]) { pt.n = g; pt.noun = "ml milk"; pt.sub = ML[it[1]]; }
     if (NOTE[it[1]]) pt.note = NOTE[it[1]];
     if (sw) pt.sw = sw;
     return pt;
   }
   function mealOn(d, id) {
-    var parts = PLANMEALS[id].map(function (it) { return part(itemOn(d, it), it.k); });
+    var parts = itemsOn(d, id).map(function (it) { return part(itemOn(d, it), it.k); });
     var raw = { k: 0, p: 0, f: 0, c: 0 };
     parts.forEach(function (pt) { raw.k += pt.t.k; raw.p += pt.t.p; raw.f += pt.t.f; raw.c += pt.t.c; });
-    return { parts: parts, raw: raw, m: mealById(id),
+    return { parts: parts, raw: raw, m: mealById(id, d),
              tot: { k: Math.round(raw.k), p: Math.round(raw.p), f: Math.round(raw.f), c: Math.round(raw.c) } };
   }
-  function mealById(id) {
-    for (var i = 0; i < MEALS.length; i++) if (MEALS[i][0] === id) return MEALS[i];
-    return MEALS[0];
+  function mealById(id, d) {
+    var ms = mealsOn(d || DAY);
+    for (var i = 0; i < ms.length; i++) if (ms[i][0] === id) return ms[i];
+    return ms[0];
   }
   // what a swap would change on that day's meal, for the picker: "+41 kcal"
   function swapDelta(it, opt) { var a = part(it.o[0]).t.k, b = part(opt).t.k, d = Math.round(b - a); return d ? (d > 0 ? "+" : "−") + Math.abs(d) + " kcal" : "same kcal"; }
@@ -161,20 +169,21 @@
   function planOn(d) {
     if (FREE[d]) return FREE[d];
     var out = {};
-    MEALS.forEach(function (m) { out[m[0]] = mealOn(d, m[0]); });
+    mealsOn(d).forEach(function (m) { out[m[0]] = mealOn(d, m[0]); });
     return (FREE[d] = { out: out });
   }
   function dayPlan() { return planOn(DAY).out; }
   function buildMeal(mealId) { return dayPlan()[mealId]; }
-  // The coach's plan as written, with the coffee milk: the day's target from 6 Dec.
-  var PLANPH = (function () {
+  // Each plan as written, with the coach's defaults: the day's target.
+  PLANS.forEach(function (pl) {
     var t = { k: 0, p: 0, f: 0, c: 0 };
-    MEALS.forEach(function (m) {
-      PLANMEALS[m[0]].forEach(function (it) { var x = part(Array.isArray(it) || it === "milk" ? it : it.o[0]).t; t.k += x.k; t.p += x.p; t.f += x.f; t.c += x.c; });
+    pl.meals.forEach(function (m) {
+      pl.items[m[0]].forEach(function (it) { var x = part(Array.isArray(it) ? it : it.o[0]).t; t.k += x.k; t.p += x.p; t.f += x.f; t.c += x.c; });
     });
-    return { n: "Coach plan", kcal: Math.round(t.k / 5) * 5, p: Math.round(t.p), f: Math.round(t.f), c: Math.round(t.c),
-      d: "Five fixed meals, weighed raw. Grilled, baked or boiled, no oil. Beat one number in the gym every week." };
-  })();
+    pl.ph = { n: "Coach plan", kcal: Math.round(t.k / 5) * 5, p: Math.round(t.p), f: Math.round(t.f), c: Math.round(t.c),
+      d: (pl.meals.length === 4 ? "Four" : "Five") + " fixed meals, weighed raw. Grilled, baked or boiled, no oil. Beat one number in the gym every week." };
+  });
+  var PLANPH = PLANS[PLANS.length - 1].ph;
 
   var DAILY = [
     ["protein", "Protein hit", ""],
@@ -222,7 +231,7 @@
   // week of the coach's plan, 1 from 6 Dec
   function planWeek(d) { return Math.max(1, Math.floor(dayDiff(PLAN_FROM, d || TODAY) / 7) + 1); }
   function phaseOn(iso) {
-    if (iso >= PLAN_FROM) return PLANPH;
+    if (iso >= PLAN_FROM) return planVer(iso).ph;
     var d = dayDiff(START, iso), w = d < 0 ? 1 : Math.min(13, Math.floor(d / 7) + 1);
     for (var i=0;i<PHASES.length;i++) if (w>=PHASES[i].w[0]&&w<=PHASES[i].w[1]) return PHASES[i];
     return PHASES[PHASES.length-1];
@@ -230,7 +239,7 @@
   function currentPhase() { return phaseOn(TODAY); }
   function eatenOn(d) {
     var t = S.ticks[d]||{}, o = {k:0,p:0,f:0,c:0};
-    MEALS.forEach(function(m){ if(t[m[0]]){ var b=snapTot(d,m[0]); o.k+=b.k;o.p+=b.p;o.f+=b.f;o.c+=b.c; } });
+    mealsOn(d).forEach(function(m){ if(t[m[0]]){ var b=snapTot(d,m[0]); o.k+=b.k;o.p+=b.p;o.f+=b.f;o.c+=b.c; } });
     (S.extras[d]||[]).forEach(function(e){ o.k+=e.k||0;o.p+=e.p||0;o.f+=e.f||0;o.c+=e.c||0; });
     // whole numbers: extras carry decimals, and a float sum must never reach the screen or an "over?" test
     o.k=Math.round(o.k); o.p=Math.round(o.p); o.f=Math.round(o.f); o.c=Math.round(o.c);

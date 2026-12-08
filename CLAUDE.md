@@ -22,20 +22,28 @@ reps, the RIR, the warm-ups and the rest. The rotation starts on Upper on 6 Dec 
 the calendar (`rotState()`): a skipped day keeps the same session owed; doing a different one leaves the owed one
 owed. There is one Rest chip; it logs whichever rest is due (`restFrom()`). Day arrows on Train (`TDAY`) step back to
 6 Dec so a forgotten session, bike tick or activity can be logged on its day. `S.sess[date]` = index 0–6 (before 6 Dec
-the indices meant the old plan and are not read). No incline walks or bike day any more (not in the coach's plan);
-the daily 3 km bike tick stays, it is his. `tests/rotation.js`, `tests/train-past.js`.
+the indices meant the old plan and are not read). **Cardio** (coach, 8 Dec): at least 4 times a week, treadmill incline 10, speed 4, 30 min.
+A tick on Train (`S.ticks[day+"-d"].cardio`) with "N of 4 this week" (Mon–Sun). The daily 3 km bike tick stays, it is his. `tests/rotation.js`, `tests/train-past.js`.
 
-**Meals are the coach's, fixed (`PLANMEALS`)**, weighed raw, the same every day:
-Breakfast 4 eggs, bread, 20 g nuts, 250 ml semi-skimmed milk for coffee (coach allowed it). Meal 2 and Meal 3: 160 g
-protein, 100 g rice, 50 g veg. Snack: 30 g whey. Meal 5 (the coach calls it "Lunch"): 160 g protein, 80 g rice, 10 g
-nuts, 50 g veg. **His swaps** (coach's rules): any protein at the same raw weight (`PRO`), any unsalted nuts at the same
-weight (`NUTS`), and breakfast oats as bread: 60 g oats = 80 g sourdough (default) = 4 slices brown toast (~100 g),
-all about 41 g carbs. A swap is picked on the meal card or sheet (`S.swap[date][key]`, keys bread, nut, m2p, m3p, m5p)
-and holds from that day on (`swapOn()`). The day's target is the plan as written with the defaults (`PLANPH`,
-2,540 kcal · P 202 · F 57 · C 294; the coach's sheet says 2,435 before the milk and the bread swap). From 6 Dec there
-is no coach trim and no carry-over: an overshoot just shows. Food tab: how to cook it, the coach's rules, the swaps,
-supplements and water, then a 7-day shopping list from the plan. Checklist adds 4 L water and supplements (omega 3,
-multivitamin, creatine), the coach's.
+**Meals are the coach's, fixed and dated (`PLANS` in `js-data.js`)**, weighed raw, the same every day. A day eats the
+latest plan that has started (`planVer(d)`, `mealsOn(d)`, `itemsOn(d, id)`), so old days keep their meals.
+- **6–7 Dec, first sheet, five meals:** Breakfast 4 eggs, 80 g sourdough, 20 g nuts, 250 ml semi-skimmed milk; Meals 2
+  and 3 160 g protein, 100 g rice, 50 g veg; Snack 30 g whey; Meal 5 160 g protein, 80 g rice, 10 g nuts, 50 g veg.
+  2,540 kcal · P 202.
+- **From 8 Dec, second sheet (TEAM22, 7 Dec), four meals:** Meal 1 4 eggs, 100 g brown toast, 20 g almonds, 200 ml
+  skimmed milk for coffee. Meal 2 200 g protein + 80 g rice / 80 g pasta / 300 g potato. Meal 3 the shake: 200 g
+  banana, 30 g whey, 200 ml skimmed milk, 20 g almonds. Meal 4 as Meal 2 plus 125 g veg. Target = the meals as written,
+  **2,295 kcal · P 188** (`PLANPH`). The sheet's header says 2,435 / P 192, carried over from the first sheet; the meals
+  do not add up to it. He was told; if the coach confirms the header, change it here.
+
+**His swaps** (coach's rules): any protein at the same raw weight (`PRO`), any unsalted nuts at the same weight
+(`NUTS`), breakfast bread: 100 g brown toast (~4 slices) = 80 g sourdough = 60 g oats, about 41 g carbs; carbs in Meals
+2 and 4 as the sheet lists. A swap is picked on the meal card (`S.swap[date][key]`, keys bread, nut, m2p..m5p,
+m2c..m5c; `normalizeState` whitelists them) and holds from that day on (`swapOn()`), across plans. Milk is a food
+(`msk`, `mss`) shown in ml (`ML`). From 6 Dec there is no coach trim and no carry-over: an overshoot just shows.
+Food tab: how to cook it, the coach's rules (incl. no cheat meals until he schedules one), the swaps, supplements and
+water, then a 7-day shopping list from the plan. Checklist adds 4 L water and supplements (omega 3, multivitamin,
+creatine), the coach's.
 Raw values fixed Dec 2026: chicken breast was carrying cooked numbers (165 kcal); now USDA raw (120, 22.5 P).
 
 Food rule (the coach's): grilled, boiled or baked, never fried; no oil or butter, cooking spray; hot sauce,
@@ -146,7 +154,7 @@ Training and the trend view stay on today (weight and sleep have their own day a
 
 ### Meals, partial meals, skipped meals
 
-`MEALS` holds the five slots [id, time, name]; `PLANMEALS` holds what is in each, fixed (see the plan above).
+Each plan in `PLANS` holds its slots [id, time, name] and what is in each (see the plan above).
 `mealOn(d, id)` builds a meal for a day with that day's swaps; `planOn(d)` caches the day (`FREE`, cleared on a swap).
 `PIECE` counts eggs and toast slices.
 
@@ -268,7 +276,7 @@ the same shape; change all three together. Wordmark in the app header stays live
 
 ## Not done yet
 
-- **The coach's next nutrition plan** after 19 Dec: update `PLANMEALS`, `PLAN_TO`.
+- **The coach's next nutrition plan** after 19 Dec: add a dated entry to `PLANS`, update `PLAN_TO`.
 - **The website**: the next phase, not started.
 - **Notifications** to remind him to log: deferred.
 - Real-device check of the on-screen keyboard in the sheets.
