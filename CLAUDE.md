@@ -116,6 +116,12 @@ Status is a "Cloud backup" row on Today (Off / Backed up hh:mm / Not backed up).
 `navigator.storage.persist()` is asked for. A domain would not help: storage is per web address, a new one starts empty.
 `tests/sync.js` mocks GitHub. Nothing else is uploaded.
 
+**Claude reads his logs from the backup.** Before advising him on food, training, weight or progress, read the
+latest `telos.json` from **HaxenbaneYC/telos-data** (attach it to the session, clone it, `.state` holds the log in the
+same shape as `S`; `.at` is when it was saved). Say how fresh it is: if the backup is days old while he says he has
+been logging, the backup on his phone has stopped (Cloud backup row on Today). Never copy anything from it into this
+public repo.
+
 Besides the backup, the only things that leave the device are a lookup he triggers himself. Inside the Claude artifact that is
 Describe and Label through the `sample` capability (consent per call). In the installed phone app there is no
 Claude to ask, so Describe and Label call api.anthropic.com directly with his own API key, kept in this phone's
